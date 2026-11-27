@@ -1,16 +1,20 @@
 import asyncio
-import secrets
-import uuid
+from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any
 import re
-
-_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{24,128}$")
+import secrets
+from typing import Any
+import uuid
 
 from fastapi import WebSocket
 
 from app.config import RPC_TIMEOUT_SECONDS
 from app.security import SecurityError
+
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{24,128}$")
+
+# Shared between PathTokenMiddleware (main.py) and _extract_token (mcp_server.py)
+current_bridge_token: ContextVar[str | None] = ContextVar("current_bridge_token", default=None)
 
 
 @dataclass
@@ -39,12 +43,12 @@ class BridgeManager:
         self._lock = asyncio.Lock()
 
     async def register(
-    self,
-    websocket: WebSocket,
-    folder_name: str,
-    perms: dict[str, bool],
-    requested_token: str | None = None,
-) -> BridgeSession:
+        self,
+        websocket: WebSocket,
+        folder_name: str,
+        perms: dict[str, bool],
+        requested_token: str | None = None,
+    ) -> BridgeSession:
         token = (
             requested_token
             if requested_token and _TOKEN_RE.match(requested_token)
@@ -71,14 +75,20 @@ class BridgeManager:
             old.pending.clear()
         return session
 
-    async def unregister(self, token: str) -> None:
+    async def unregister(self, token: str, session: BridgeSession | None = None) -> None:
         async with self._lock:
-            session = self._sessions.pop(token, None)
-        if session:
-            for fut in session.pending.values():
-                if not fut.done():
-                    fut.set_exception(ConnectionError("Browser disconnected."))
-            session.pending.clear()
+            current = self._sessions.get(token)
+            if current is None:
+                return
+            # Only remove if this exact session is still the active one
+            if session is not None and current is not session:
+                return
+            self._sessions.pop(token, None)
+
+        for fut in current.pending.values():
+            if not fut.done():
+                fut.set_exception(ConnectionError("Browser disconnected."))
+        current.pending.clear()
 
     async def update_permissions(self, token: str, perms: dict[str, bool]) -> None:
         session = self._sessions.get(token)
@@ -91,7 +101,14 @@ class BridgeManager:
             delete=bool(perms.get("delete", False)),
         )
 
-    def resolve_rpc(self, token: str, req_id: str, ok: bool, result: Any = None, error: str | None = None) -> None:
+    def resolve_rpc(
+        self,
+        token: str,
+        req_id: str,
+        ok: bool,
+        result: Any = None,
+        error: str | None = None,
+    ) -> None:
         session = self._sessions.get(token)
         if not session:
             return
@@ -112,10 +129,14 @@ class BridgeManager:
     ) -> Any:
         session = self._sessions.get(token)
         if not session:
-            raise PermissionError("Invalid or disconnected session token. Reconnect your folder on the homepage.")
+            raise PermissionError(
+                "Invalid or disconnected session token. Reconnect your folder on the homepage."
+            )
 
         if not session.permissions.allowed(required_perm):
-            raise SecurityError(f"Permission '{required_perm}' is currently disabled on the host dashboard.")
+            raise SecurityError(
+                f"Permission '{required_perm}' is currently disabled on the host dashboard."
+            )
 
         req_id = uuid.uuid4().hex
         loop = asyncio.get_running_loop()

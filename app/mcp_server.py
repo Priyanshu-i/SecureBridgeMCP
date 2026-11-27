@@ -1,31 +1,25 @@
 import base64
 from pathlib import Path
-from mcp.types import Icon
 
 from mcp.server.fastmcp import Context, FastMCP
+from mcp.types import Icon
 from starlette.requests import Request
 
-from app.bridge import bridge
+from app.bridge import bridge, current_bridge_token
 from app.config import MAX_FILE_BYTES, MAX_LIST_ENTRIES, TRANSPORT_SECURITY
 from app.security import SecurityError, sanitize_rel_path
 
-# 1. Point directly to the PNG file in your static folder
-png_path = Path(__file__).parent.parent / "static" / "logo.png"
-
-# 2. Read and encode it as Base64
-b64_icon = base64.b64encode(png_path.read_bytes()).decode("utf-8")
-
-# 3. Pass it to your MCP server with image/png metadata
-mcp = FastMCP(
-    name="SecureBridgeMCP",
-    icons=[
+png_path = Path(__file__).resolve().parent.parent / "static" / "logo.png"
+icons: list[Icon] = []
+if png_path.exists():
+    b64_icon = base64.b64encode(png_path.read_bytes()).decode("utf-8")
+    icons.append(
         Icon(
             src=f"data:image/png;base64,{b64_icon}",
             mimeType="image/png",
-            sizes=["64x64"]  # Match your PNG's actual pixel dimensions (e.g., 48x48, 64x64, 128x128)
+            sizes=["64x64"],
         )
-    ]
-)
+    )
 
 mcp = FastMCP(
     name="LiveFolderBridge",
@@ -34,6 +28,7 @@ mcp = FastMCP(
         "shared live by the user through their browser. All paths are relative to the "
         "shared root folder. No terminal execution is permitted."
     ),
+    icons=icons or None,
     stateless_http=True,
     json_response=True,
     transport_security=TRANSPORT_SECURITY,
@@ -41,19 +36,23 @@ mcp = FastMCP(
 
 
 def _extract_token(ctx: Context) -> str:
-    """Extract session token from ?token=..., X-Bridge-Token, or Authorization: Bearer."""
+    """Extract session token from ContextVar, X-Bridge-Token header, ?token=, or Bearer."""
+    token = current_bridge_token.get()
+    if token:
+        return token
+
     req = ctx.request_context.request
-    if not isinstance(req, Request):
-        raise PermissionError("HTTP request context unavailable.")
-
-    token = req.query_params.get("token") or req.headers.get("x-bridge-token")
-    if not token:
-        auth = req.headers.get("authorization", "")
-        if auth.lower().startswith("bearer "):
-            token = auth[7:].strip()
+    if isinstance(req, Request):
+        token = req.headers.get("x-bridge-token") or req.query_params.get("token")
+        if not token:
+            auth = req.headers.get("authorization", "")
+            if auth.lower().startswith("bearer "):
+                token = auth[7:].strip()
 
     if not token:
-        raise PermissionError("Missing session token. Append ?token=<your_token> to the MCP URL.")
+        raise PermissionError(
+            "Missing session token. Use the full /api/t/<token>/mcp URL from your dashboard."
+        )
     return token
 
 
