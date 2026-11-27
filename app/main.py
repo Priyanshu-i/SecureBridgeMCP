@@ -1,50 +1,13 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
-import re
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 
-from app.bridge import BridgeSession, bridge, current_bridge_token
+from app.bridge import BridgeSession, bridge
 from app.mcp_server import mcp
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
-_PATH_TOKEN_RE = re.compile(r"^/api/t/([A-Za-z0-9_-]{24,128})(/mcp(?:/.*)?)$")
-
-
-class PathTokenMiddleware:
-    """Rewrites /api/t/<token>/mcp -> /api/mcp and binds token to ContextVar + header."""
-
-    def __init__(self, asgi_app):
-        self.asgi_app = asgi_app
-
-    async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
-            await self.asgi_app(scope, receive, send)
-            return
-
-        match = _PATH_TOKEN_RE.match(scope.get("path", ""))
-        if not match:
-            await self.asgi_app(scope, receive, send)
-            return
-
-        token = match.group(1)
-        new_path = f"/api{match.group(2)}"
-
-        scope = dict(scope)
-        scope["path"] = new_path
-        scope["raw_path"] = new_path.encode("latin-1")
-        headers = [
-            (k, v) for k, v in scope.get("headers", []) if k.lower() != b"x-bridge-token"
-        ]
-        headers.append((b"x-bridge-token", token.encode("latin-1")))
-        scope["headers"] = headers
-
-        ctx_token = current_bridge_token.set(token)
-        try:
-            await self.asgi_app(scope, receive, send)
-        finally:
-            current_bridge_token.reset(ctx_token)
 
 
 @asynccontextmanager
@@ -54,7 +17,6 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Live Folder MCP Bridge", lifespan=lifespan)
-app.add_middleware(PathTokenMiddleware)
 
 
 @app.get("/")
@@ -79,12 +41,7 @@ async def websocket_bridge(websocket: WebSocket):
 
         folder_name = str(init_msg.get("folder_name", "workspace"))[:120]
         perms = init_msg.get("permissions", {})
-        session = await bridge.register(
-            websocket,
-            folder_name,
-            perms,
-            requested_token=init_msg.get("token"),
-        )
+        session = await bridge.register(websocket, folder_name, perms)
 
         scheme = (
             "https"
@@ -93,7 +50,7 @@ async def websocket_bridge(websocket: WebSocket):
             else "http"
         )
         host = websocket.headers.get("host", "localhost:8000")
-        mcp_url = f"{scheme}://{host}/api/t/{session.token}/mcp"
+        mcp_url = f"{scheme}://{host}/api/mcp"
 
         await websocket.send_json({
             "type": "session_ready",
@@ -124,5 +81,5 @@ async def websocket_bridge(websocket: WebSocket):
             await bridge.unregister(session.token, session)
 
 
-# Mount MCP Streamable HTTP endpoint at /api/mcp
+# Permanent MCP Streamable HTTP endpoint at /api/mcp
 app.mount("/api", mcp.streamable_http_app())

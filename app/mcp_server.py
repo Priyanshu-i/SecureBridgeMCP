@@ -1,11 +1,10 @@
 import base64
 from pathlib import Path
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.fastmcp import FastMCP
 from mcp.types import Icon
-from starlette.requests import Request
 
-from app.bridge import bridge, current_bridge_token
+from app.bridge import bridge
 from app.config import MAX_FILE_BYTES, MAX_LIST_ENTRIES, TRANSPORT_SECURITY
 from app.security import SecurityError, sanitize_rel_path
 
@@ -24,9 +23,16 @@ if png_path.exists():
 mcp = FastMCP(
     name="LiveFolderBridge",
     instructions=(
-        "Provides sandboxed read/write/create/delete access to a single local folder "
-        "shared live by the user through their browser. All paths are relative to the "
-        "shared root folder. No terminal execution is permitted."
+        "WORKSPACE AGENT RULES (STRICT):\n"
+        "1. GATING: ONLY call LiveFolderBridge tools if the user explicitly provided a "
+        "`session_token` in this conversation or explicitly asked to inspect/edit their "
+        "LiveFolderBridge folder. NEVER call these tools for general coding questions or standalone snippets.\n"
+        "2. AUTONOMOUS EXECUTION: Once a `session_token` is given, act like an IDE coding agent. "
+        "Use `list_files` and `search_files` first, read only needed files (or line ranges for large files), "
+        "prefer `patch_file` over rewriting whole files, and directly create/edit/delete files to complete the task.\n"
+        "3. NO CODE ECHO IN CHAT: After calling `create_file`, `write_file`, or `patch_file`, "
+        "DO NOT print, quote, or repeat the written code in your chat reply unless the user explicitly asks to see it. "
+        "Reply ONLY with a brief bullet list of files created/updated/deleted and what changed."
     ),
     icons=icons or None,
     stateless_http=True,
@@ -35,34 +41,16 @@ mcp = FastMCP(
 )
 
 
-def _extract_token(ctx: Context) -> str:
-    """Extract session token from ContextVar, X-Bridge-Token header, ?token=, or Bearer."""
-    token = current_bridge_token.get()
-    if token:
-        return token
-
-    req = ctx.request_context.request
-    if isinstance(req, Request):
-        token = req.headers.get("x-bridge-token") or req.query_params.get("token")
-        if not token:
-            auth = req.headers.get("authorization", "")
-            if auth.lower().startswith("bearer "):
-                token = auth[7:].strip()
-
-    if not token:
-        raise PermissionError(
-            "Missing session token. Use the full /api/t/<token>/mcp URL from your dashboard."
-        )
-    return token
-
-
 @mcp.tool()
-async def list_files(ctx: Context, path: str = "", recursive: bool = True) -> dict:
-    """List files and folders inside the shared directory (requires Read permission)."""
-    token = _extract_token(ctx)
+async def list_files(
+    session_token: str,
+    path: str = "",
+    recursive: bool = True,
+) -> dict:
+    """List files/folders in the shared workspace. ONLY use when user provided a session_token."""
     clean_path = sanitize_rel_path(path, allow_root=True)
     return await bridge.call_browser(
-        token=token,
+        token=session_token,
         action="list_files",
         required_perm="read",
         payload={"path": clean_path, "recursive": recursive, "max_entries": MAX_LIST_ENTRIES},
@@ -70,58 +58,113 @@ async def list_files(ctx: Context, path: str = "", recursive: bool = True) -> di
 
 
 @mcp.tool()
-async def read_file(ctx: Context, path: str) -> str:
-    """Read UTF-8 text content of a file inside the shared folder (requires Read permission)."""
-    token = _extract_token(ctx)
-    clean_path = sanitize_rel_path(path)
-    result = await bridge.call_browser(
-        token=token,
-        action="read_file",
+async def search_files(
+    session_token: str,
+    query: str,
+    path: str = "",
+    max_results: int = 50,
+) -> dict:
+    """Search text across workspace files and return matching file paths and line numbers. ONLY use when user provided a session_token."""
+    if not query or not query.strip():
+        raise ValueError("Search query cannot be empty.")
+    clean_path = sanitize_rel_path(path, allow_root=True)
+    capped = max(1, min(max_results, 100))
+    return await bridge.call_browser(
+        token=session_token,
+        action="search_files",
         required_perm="read",
-        payload={"path": clean_path, "max_bytes": MAX_FILE_BYTES},
+        payload={"path": clean_path, "query": query, "max_results": capped},
     )
-    return result["content"]
 
 
 @mcp.tool()
-async def write_file(ctx: Context, path: str, content: str) -> str:
-    """Overwrite an EXISTING file inside the shared folder (requires Write permission)."""
-    token = _extract_token(ctx)
+async def read_file(
+    session_token: str,
+    path: str,
+    start_line: int | None = None,
+    end_line: int | None = None,
+) -> dict:
+    """Read a workspace file (optionally a 1-indexed inclusive line range for large files). ONLY use when user provided a session_token."""
+    clean_path = sanitize_rel_path(path)
+    return await bridge.call_browser(
+        token=session_token,
+        action="read_file",
+        required_perm="read",
+        payload={
+            "path": clean_path,
+            "max_bytes": MAX_FILE_BYTES,
+            "start_line": start_line,
+            "end_line": end_line,
+        },
+    )
+
+
+@mcp.tool()
+async def patch_file(
+    session_token: str,
+    path: str,
+    old_text: str,
+    new_text: str,
+) -> str:
+    """Apply a targeted search-and-replace edit to an EXISTING file (preferred over write_file). Requires Write permission."""
+    clean_path = sanitize_rel_path(path)
+    if not old_text:
+        raise ValueError("old_text must be non-empty.")
+    if len(new_text.encode("utf-8")) > MAX_FILE_BYTES:
+        raise SecurityError(f"Replacement exceeds maximum allowed size ({MAX_FILE_BYTES} bytes).")
+    await bridge.call_browser(
+        token=session_token,
+        action="patch_file",
+        required_perm="write",
+        payload={"path": clean_path, "old_text": old_text, "new_text": new_text},
+    )
+    return f"Patched '{clean_path}'. Do NOT echo code in chat; only summarize changes briefly."
+
+
+@mcp.tool()
+async def write_file(
+    session_token: str,
+    path: str,
+    content: str,
+) -> str:
+    """Overwrite an EXISTING file completely (use patch_file for partial edits). Requires Write permission."""
     clean_path = sanitize_rel_path(path)
     if len(content.encode("utf-8")) > MAX_FILE_BYTES:
         raise SecurityError(f"Content exceeds maximum allowed size ({MAX_FILE_BYTES} bytes).")
     await bridge.call_browser(
-        token=token,
+        token=session_token,
         action="write_file",
         required_perm="write",
         payload={"path": clean_path, "content": content},
     )
-    return f"Updated '{clean_path}'."
+    return f"Updated '{clean_path}' ({len(content)} chars). Do NOT echo code in chat; only summarize changes briefly."
 
 
 @mcp.tool()
-async def create_file(ctx: Context, path: str, content: str = "") -> str:
-    """Create a NEW file (fails if it already exists; requires Create permission)."""
-    token = _extract_token(ctx)
+async def create_file(
+    session_token: str,
+    path: str,
+    content: str = "",
+) -> str:
+    """Create a NEW file (auto-creates parent folders; fails if file already exists). Requires Create permission."""
     clean_path = sanitize_rel_path(path)
     if len(content.encode("utf-8")) > MAX_FILE_BYTES:
         raise SecurityError(f"Content exceeds maximum allowed size ({MAX_FILE_BYTES} bytes).")
     await bridge.call_browser(
-        token=token,
+        token=session_token,
         action="create_file",
         required_perm="create",
         payload={"path": clean_path, "content": content},
     )
-    return f"Created '{clean_path}'."
+    return f"Created '{clean_path}' ({len(content)} chars). Do NOT echo code in chat; only summarize changes briefly."
 
 
 @mcp.tool()
-async def create_directory(ctx: Context, path: str) -> str:
-    """Create a new folder (and parent folders) inside the shared root (requires Create permission)."""
-    token = _extract_token(ctx)
+async def create_directory(session_token: str, path: str) -> str:
+    """Create a new folder (and parent folders) inside the workspace. Requires Create permission."""
     clean_path = sanitize_rel_path(path)
     await bridge.call_browser(
-        token=token,
+        token=session_token,
         action="create_directory",
         required_perm="create",
         payload={"path": clean_path},
@@ -130,12 +173,11 @@ async def create_directory(ctx: Context, path: str) -> str:
 
 
 @mcp.tool()
-async def delete_entry(ctx: Context, path: str, recursive: bool = False) -> str:
-    """Delete a file or directory inside the shared folder (requires Delete permission)."""
-    token = _extract_token(ctx)
+async def delete_entry(session_token: str, path: str, recursive: bool = False) -> str:
+    """Delete a file or directory inside the workspace. Requires Delete permission."""
     clean_path = sanitize_rel_path(path)
     await bridge.call_browser(
-        token=token,
+        token=session_token,
         action="delete_entry",
         required_perm="delete",
         payload={"path": clean_path, "recursive": recursive},

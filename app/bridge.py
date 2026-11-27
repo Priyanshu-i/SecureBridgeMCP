@@ -1,7 +1,5 @@
 import asyncio
-from contextvars import ContextVar
 from dataclasses import dataclass, field
-import re
 import secrets
 from typing import Any
 import uuid
@@ -10,11 +8,6 @@ from fastapi import WebSocket
 
 from app.config import RPC_TIMEOUT_SECONDS
 from app.security import SecurityError
-
-_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{24,128}$")
-
-# Shared between PathTokenMiddleware (main.py) and _extract_token (mcp_server.py)
-current_bridge_token: ContextVar[str | None] = ContextVar("current_bridge_token", default=None)
 
 
 @dataclass
@@ -47,13 +40,9 @@ class BridgeManager:
         websocket: WebSocket,
         folder_name: str,
         perms: dict[str, bool],
-        requested_token: str | None = None,
     ) -> BridgeSession:
-        token = (
-            requested_token
-            if requested_token and _TOKEN_RE.match(requested_token)
-            else secrets.token_urlsafe(32)
-        )
+        # Fresh temporary token for every connection (144-bit entropy, 24 chars)
+        token = secrets.token_urlsafe(18)
         session = BridgeSession(
             token=token,
             websocket=websocket,
@@ -66,13 +55,7 @@ class BridgeManager:
             ),
         )
         async with self._lock:
-            old = self._sessions.get(token)
             self._sessions[token] = session
-        if old:
-            for fut in old.pending.values():
-                if not fut.done():
-                    fut.set_exception(ConnectionError("Replaced by a newer browser session."))
-            old.pending.clear()
         return session
 
     async def unregister(self, token: str, session: BridgeSession | None = None) -> None:
@@ -80,7 +63,6 @@ class BridgeManager:
             current = self._sessions.get(token)
             if current is None:
                 return
-            # Only remove if this exact session is still the active one
             if session is not None and current is not session:
                 return
             self._sessions.pop(token, None)
@@ -127,15 +109,16 @@ class BridgeManager:
         required_perm: str,
         payload: dict[str, Any],
     ) -> Any:
-        session = self._sessions.get(token)
+        clean_token = (token or "").strip()
+        session = self._sessions.get(clean_token)
         if not session:
             raise PermissionError(
-                "Invalid or disconnected session token. Reconnect your folder on the homepage."
+                "Invalid or expired session_token. Ask the user for the active token from their dashboard."
             )
 
         if not session.permissions.allowed(required_perm):
             raise SecurityError(
-                f"Permission '{required_perm}' is currently disabled on the host dashboard."
+                f"Permission '{required_perm}' is disabled on the user's dashboard."
             )
 
         req_id = uuid.uuid4().hex
@@ -154,7 +137,7 @@ class BridgeManager:
         except asyncio.TimeoutError as exc:
             session.pending.pop(req_id, None)
             raise TimeoutError(
-                "Timed out waiting for browser response. Ensure the Live Folder tab is open."
+                "Timed out waiting for browser response. Ensure the LiveFolderBridge tab is open."
             ) from exc
         except Exception:
             session.pending.pop(req_id, None)
