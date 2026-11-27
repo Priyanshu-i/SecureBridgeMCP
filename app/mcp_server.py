@@ -1,6 +1,5 @@
 import base64
 from pathlib import Path
-from fastmcp import FastMCP
 from mcp.types import Icon
 
 from mcp.server.fastmcp import Context, FastMCP
