@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Folder MCP Bridge</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --danger: #ef4444; --ok: #22c55e; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 2rem; background: var(--bg); color: var(--text); display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 1.25rem; }
+    .card { background: var(--card); border: 1px solid #334155; border-radius: 12px; padding: 1.25rem; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
+    p.sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+    button { border: none; border-radius: 8px; padding: 0.65rem 1.1rem; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-secondary { background: #334155; color: #fff; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .badge { padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #334155; color: var(--muted); }
+    .badge.live { background: rgba(34, 197, 94, 0.2); color: var(--ok); }
+    .perms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-top: 0.75rem; }
+    .perm-box { display: flex; align-items: center; gap: 0.5rem; background: #0f172a; padding: 0.75rem; border-radius: 8px; border: 1px solid #334155; cursor: pointer; }
+    .url-box { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+    input[type="text"] { flex: 1; background: #0f172a; border: 1px solid #334155; color: var(--accent); padding: 0.6rem; border-radius: 8px; font-family: monospace; font-size: 0.85rem; }
+    .log { background: #020617; border: 1px solid #1e293b; border-radius: 8px; padding: 0.75rem; height: 220px; overflow-y: auto; font-family: monospace; font-size: 0.8rem; color: #cbd5e1; }
+    .log-entry { margin-bottom: 0.35rem; }
+    .log-entry.err { color: #f87171; }
+    .log-entry.ok { color: #4ade80; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <h1>Live Folder MCP Bridge</h1>
+          <p class="sub">Share a single local VS Code folder live with AI clients. Zero terminal access.</p>
+        </div>
+        <span id="statusBadge" class="badge">Disconnected</span>
+      </div>
+
+      <div class="row" style="margin-top: 1rem;">
+        <button id="connectBtn" class="btn-primary">Select Folder & Connect</button>
+        <button id="disconnectBtn" class="btn-danger" disabled>Disconnect</button>
+        <span id="folderLabel" style="color: var(--muted); font-size: 0.85rem;">No folder selected</span>
+      </div>
+
+      <div class="url-box">
+        <input id="mcpUrl" type="text" readonly placeholder="MCP URL will appear here after connecting..." />
+        <button id="copyBtn" class="btn-secondary" disabled>Copy URL</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Granular Permissions (Live Firewall)</strong>
+      <p class="sub">Changes take effect immediately—enforced in both the browser and the server.</p>
+      <div class="perms">
+        <label class="perm-box"><input type="checkbox" id="permRead" checked /> Read</label>
+        <label class="perm-box"><input type="checkbox" id="permWrite" /> Write</label>
+        <label class="perm-box"><input type="checkbox" id="permCreate" /> Create</label>
+        <label class="perm-box"><input type="checkbox" id="permDelete" /> Delete</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 0.5rem;">
+        <strong>Live Audit Log</strong>
+        <button id="clearLogBtn" class="btn-secondary" style="padding: 0.3rem 0.65rem; font-size: 0.75rem;">Clear</button>
+      </div>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+
+  <script>
+    const BLOCKED_SEGMENTS = new Set([".git", ".svn", ".hg", ".ssh", "node_modules", "__pycache__", ".venv", "venv"]);
+    const BLOCKED_REGEX = [
+      /^\.env(\..+)?$/i,
+      /\.(pem|key|p12|pfx)$/i,
+      /^id_(rsa|ed25519)/i,
+      /^\.(npmrc|pypirc)$/i
+    ];
+
+    let rootDirHandle = null;
+    let ws = null;
+    let pingTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+    const getPerms = () => ({
+      read: $("permRead").checked,
+      write: $("permWrite").checked,
+      create: $("permCreate").checked,
+      delete: $("permDelete").checked,
+    });
+
+    function addLog(msg, cls = "") {
+      const div = document.createElement("div");
+      div.className = `log-entry ${cls}`;
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      $("log").appendChild(div);
+      $("log").scrollTop = $("log").scrollHeight;
+    }
+
+    function parseSafeSegments(relPath, allowRoot = false) {
+      const cleaned = (relPath || "").trim().replace(/\\/g, "/");
+      if (!cleaned || cleaned === "." || cleaned === "/") {
+        if (allowRoot) return [];
+        throw new Error("Path is required.");
+      }
+      if (cleaned.startsWith("/") || cleaned.includes(":") || cleaned.includes("\0")) {
+        throw new Error("Invalid path.");
+      }
+      const parts = cleaned.split("/").filter(Boolean);
+      for (const seg of parts) {
+        if (seg === "." || seg === "..") throw new Error("Path traversal blocked.");
+        if (BLOCKED_SEGMENTS.has(seg.toLowerCase())) throw new Error(`Blocked directory: ${seg}`);
+        if (BLOCKED_REGEX.some((rx) => rx.test(seg))) throw new Error(`Blocked sensitive file: ${seg}`);
+      }
+      return parts;
+    }
+
+    async function resolveDir(segments, create = false) {
+      let dir = rootDirHandle;
+      for (const seg of segments) {
+        dir = await dir.getDirectoryHandle(seg, { create });
+      }
+      return dir;
+    }
+
+    async function listRecursive(dirHandle, prefix, recursive, maxEntries, out) {
+      for await (const [name, handle] of dirHandle.entries()) {
+        if (out.length >= maxEntries) return;
+        if (BLOCKED_SEGMENTS.has(name.toLowerCase()) || BLOCKED_REGEX.some((rx) => rx.test(name))) continue;
+        const full = prefix ? `${prefix}/${name}` : name;
+        out.push({ path: full, kind: handle.kind });
+        if (recursive && handle.kind === "directory") {
+          await listRecursive(handle, full, true, maxEntries, out);
+        }
+      }
+    }
+
+    async function handleRpc(action, payload) {
+      if (!rootDirHandle) throw new Error("No folder connected.");
+      const perms = getPerms();
+
+      if (action === "list_files") {
+        if (!perms.read) throw new Error("Read permission disabled.");
+        const segs = parseSafeSegments(payload.path, true);
+        const dir = await resolveDir(segs, false);
+        const entries = [];
+        await listRecursive(dir, segs.join("/"), !!payload.recursive, payload.max_entries || 500, entries);
+        return { root: rootDirHandle.name, count: entries.length, entries };
+      }
+
+      if (action === "read_file") {
+        if (!perms.read) throw new Error("Read permission disabled.");
+        const segs = parseSafeSegments(payload.path);
+        const fileName = segs.pop();
+        const dir = await resolveDir(segs, false);
+        const fh = await dir.getFileHandle(fileName, { create: false });
+        const file = await fh.getFile();
+        if (file.size > (payload.max_bytes || 2097152)) throw new Error("File exceeds maximum allowed size.");
+        return { path: payload.path, size: file.size, content: await file.text() };
+      }
+
+      if (action === "write_file") {
+        if (!perms.write) throw new Error("Write permission disabled.");
+        const segs = parseSafeSegments(payload.path);
+        const fileName = segs.pop();
+        const dir = await resolveDir(segs, false);
+        // create: false ensures write_file only modifies existing files
+        const fh = await dir.getFileHandle(fileName, { create: false });
+        const writable = await fh.createWritable();
+        await writable.write(payload.content ?? "");
+        await writable.close();
+        return { status: "updated" };
+      }
+
+      if (action === "create_file") {
+        if (!perms.create) throw new Error("Create permission disabled.");
+        const segs = parseSafeSegments(payload.path);
+        const fileName = segs.pop();
+        const dir = await resolveDir(segs, true);
+        let exists = false;
+        try {
+          await dir.getFileHandle(fileName, { create: false });
+          exists = true;
+        } catch (_) {}
+        if (exists) throw new Error(`File '${payload.path}' already exists. Use write_file to modify it.`);
+        const fh = await dir.getFileHandle(fileName, { create: true });
+        const writable = await fh.createWritable();
+        await writable.write(payload.content ?? "");
+        await writable.close();
+        return { status: "created" };
+      }
+
+      if (action === "create_directory") {
+        if (!perms.create) throw new Error("Create permission disabled.");
+        const segs = parseSafeSegments(payload.path);
+        await resolveDir(segs, true);
+        return { status: "created" };
+      }
+
+      if (action === "delete_entry") {
+        if (!perms.delete) throw new Error("Delete permission disabled.");
+        const segs = parseSafeSegments(payload.path);
+        const target = segs.pop();
+        const dir = await resolveDir(segs, false);
+        await dir.removeEntry(target, { recursive: !!payload.recursive });
+        return { status: "deleted" };
+      }
+
+      throw new Error(`Unsupported action: ${action}`);
+    }
+
+    function setDisconnectedUI() {
+      $("statusBadge").textContent = "Disconnected";
+      $("statusBadge").classList.remove("live");
+      $("connectBtn").disabled = false;
+      $("disconnectBtn").disabled = true;
+      $("copyBtn").disabled = true;
+      $("mcpUrl").value = "";
+      $("folderLabel").textContent = "No folder selected";
+    }
+
+    function disconnect() {
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      if (ws) { ws.close(); ws = null; }
+      rootDirHandle = null;
+      setDisconnectedUI();
+      addLog("Disconnected and revoked folder handle.");
+    }
+
+    $("connectBtn").addEventListener("click", async () => {
+      if (!window.showDirectoryPicker) {
+        addLog("File System Access API requires Chrome, Edge, or Brave on HTTPS/localhost.", "err");
+        return;
+      }
+      try {
+        rootDirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        ws = new WebSocket(`${proto}://${location.host}/ws/bridge`);
+
+        ws.onopen = () => {
+          ws.send(JSON.stringify({
+            type: "init",
+            folder_name: rootDirHandle.name,
+            permissions: getPerms(),
+          }));
+          pingTimer = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
+          }, 20000);
+        };
+
+        ws.onmessage = async (event) => {
+          const msg = JSON.parse(event.data);
+          if (msg.type === "session_ready") {
+            $("statusBadge").textContent = "Live";
+            $("statusBadge").classList.add("live");
+            $("connectBtn").disabled = true;
+            $("disconnectBtn").disabled = false;
+            $("copyBtn").disabled = false;
+            $("mcpUrl").value = msg.mcp_url;
+            $("folderLabel").textContent = `Sharing: ${rootDirHandle.name}`;
+            addLog(`Connected folder '${rootDirHandle.name}'.`, "ok");
+          } else if (msg.type === "rpc_request") {
+            addLog(`AI -> ${msg.action}(${JSON.stringify(msg.payload.path || "")})`);
+            try {
+              const result = await handleRpc(msg.action, msg.payload || {});
+              ws.send(JSON.stringify({ type: "rpc_response", req_id: msg.req_id, ok: true, result }));
+              addLog(`OK <- ${msg.action}`, "ok");
+            } catch (err) {
+              ws.send(JSON.stringify({ type: "rpc_response", req_id: msg.req_id, ok: false, error: err.message }));
+              addLog(`BLOCKED/ERR <- ${msg.action}: ${err.message}`, "err");
+            }
+          }
+        };
+
+        ws.onclose = () => {
+          if (rootDirHandle) disconnect();
+        };
+      } catch (err) {
+        addLog(`Connection cancelled: ${err.message}`, "err");
+      }
+    });
+
+    $("disconnectBtn").addEventListener("click", disconnect);
+    $("clearLogBtn").addEventListener("click", () => { $("log").innerHTML = ""; });
+    $("copyBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("mcpUrl").value);
+      addLog("Copied MCP URL to clipboard.");
+    });
+
+    ["permRead", "permWrite", "permCreate", "permDelete"].forEach((id) => {
+      $(id).addEventListener("change", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "permissions_update", permissions: getPerms() }));
+          addLog(`Updated permissions: ${JSON.stringify(getPerms())}`);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
