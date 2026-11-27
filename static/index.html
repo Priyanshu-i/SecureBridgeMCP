@@ -224,6 +224,24 @@
       $("folderLabel").textContent = "No folder selected";
     }
 
+    function generateToken() {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    return btoa(String.fromCharCode(...bytes))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    }
+
+    function getOrCreateToken() {
+    let token = localStorage.getItem("bridge_token");
+    if (!token) {
+        token = generateToken();
+        localStorage.setItem("bridge_token", token);
+    }
+    return token;
+    }
+
     function disconnect() {
       if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
       if (ws) { ws.close(); ws = null; }
@@ -245,9 +263,10 @@
         ws.onopen = () => {
           ws.send(JSON.stringify({
             type: "init",
+            token: getOrCreateToken(),
             folder_name: rootDirHandle.name,
             permissions: getPerms(),
-          }));
+            }));
           pingTimer = setInterval(() => {
             if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
           }, 20000);

@@ -3,6 +3,9 @@ import secrets
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
+import re
+
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{24,128}$")
 
 from fastapi import WebSocket
 
@@ -35,8 +38,18 @@ class BridgeManager:
         self._sessions: dict[str, BridgeSession] = {}
         self._lock = asyncio.Lock()
 
-    async def register(self, websocket: WebSocket, folder_name: str, perms: dict[str, bool]) -> BridgeSession:
-        token = secrets.token_urlsafe(32)
+    async def register(
+    self,
+    websocket: WebSocket,
+    folder_name: str,
+    perms: dict[str, bool],
+    requested_token: str | None = None,
+) -> BridgeSession:
+        token = (
+            requested_token
+            if requested_token and _TOKEN_RE.match(requested_token)
+            else secrets.token_urlsafe(32)
+        )
         session = BridgeSession(
             token=token,
             websocket=websocket,
@@ -49,7 +62,13 @@ class BridgeManager:
             ),
         )
         async with self._lock:
+            old = self._sessions.get(token)
             self._sessions[token] = session
+        if old:
+            for fut in old.pending.values():
+                if not fut.done():
+                    fut.set_exception(ConnectionError("Replaced by a newer browser session."))
+            old.pending.clear()
         return session
 
     async def unregister(self, token: str) -> None:
