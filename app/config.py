@@ -20,3 +20,4 @@ TRANSPORT_SECURITY = TransportSecuritySettings(
 MAX_FILE_BYTES = int(os.getenv("MAX_FILE_BYTES", str(2 * 1024 * 1024)))  # 2 MB
 RPC_TIMEOUT_SECONDS = float(os.getenv("RPC_TIMEOUT_SECONDS", "15.0"))
 MAX_LIST_ENTRIES = int(os.getenv("MAX_LIST_ENTRIES", "500"))
+TERMINAL_OUTPUT_LIMIT = int(os.getenv("TERMINAL_OUTPUT_LIMIT", "10000"))

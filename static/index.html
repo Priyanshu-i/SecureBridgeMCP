@@ -1,255 +1,1249 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M32 9l18 7v13c0 13-7.5 21-18 26C21.5 50 14 42 14 29V16l18-7z' fill='%2338bdf8'/%3E%3Cpath d='M32 17l11 4v8c0 8-4.5 13-11 17-6.5-4-11-9-11-17v-8l11-4z' fill='%230f172a'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1220'/%3E%3Cpath d='M32 9l18 7v13c0 13-7.5 21-18 26C21.5 50 14 42 14 29V16l18-7z' fill='%233b82f6'/%3E%3Cpath d='M24 27l6 5-6 5m9 0h7' stroke='%23ffffff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"
     />
-    <title>Live Folder MCP Bridge</title>
+    <title>Live Folder MCP — Sandboxed Agent Terminal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400;500;600&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <style>
       :root {
-        --bg: #0f172a;
-        --card: #1e293b;
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --accent: #38bdf8;
-        --danger: #ef4444;
+        --accent: #3b82f6;
+        --accent-contrast: #ffffff;
+        --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+        --accent-border: color-mix(in srgb, var(--accent) 42%, transparent);
+        --accent-glow: color-mix(in srgb, var(--accent) 28%, transparent);
+
         --ok: #22c55e;
+        --ok-soft: rgba(34, 197, 94, 0.16);
+        --warn: #f59e0b;
+        --warn-soft: rgba(245, 158, 11, 0.16);
+        --danger: #ef4444;
+        --danger-soft: rgba(239, 68, 68, 0.16);
+
+        --font-sans: "Google Sans", "Google Sans Text", "Plus Jakarta Sans",
+          system-ui, -apple-system, sans-serif;
+        --font-mono: "Google Sans Code", "JetBrains Mono", ui-monospace,
+          SFMono-Regular, Menlo, Consolas, monospace;
+
+        --radius-xl: 22px;
+        --radius-lg: 16px;
+        --radius-md: 12px;
+        --radius-sm: 9px;
       }
+
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --bg-base: #070b14;
+        --bg-orb-1: rgba(59, 130, 246, 0.2);
+        --bg-orb-2: rgba(14, 165, 233, 0.14);
+        --bg-orb-3: rgba(99, 102, 241, 0.15);
+        --glass-bg: rgba(15, 23, 42, 0.58);
+        --glass-bg-elevated: rgba(20, 30, 54, 0.74);
+        --glass-bg-subtle: rgba(15, 23, 42, 0.42);
+        --glass-border: rgba(255, 255, 255, 0.11);
+        --glass-highlight: rgba(255, 255, 255, 0.08);
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --text-dim: #64748b;
+        --code-bg: rgba(2, 6, 23, 0.72);
+        --input-bg: rgba(9, 14, 28, 0.68);
+        --shadow-glass: 0 18px 50px rgba(2, 6, 23, 0.5);
+      }
+
+      html[data-theme="light"] {
+        color-scheme: light;
+        --bg-base: #eef4ff;
+        --bg-orb-1: rgba(59, 130, 246, 0.22);
+        --bg-orb-2: rgba(56, 189, 248, 0.22);
+        --bg-orb-3: rgba(139, 92, 246, 0.16);
+        --glass-bg: rgba(255, 255, 255, 0.66);
+        --glass-bg-elevated: rgba(255, 255, 255, 0.84);
+        --glass-bg-subtle: rgba(255, 255, 255, 0.48);
+        --glass-border: rgba(15, 23, 42, 0.1);
+        --glass-highlight: rgba(255, 255, 255, 0.78);
+        --text: #0f172a;
+        --text-muted: #475569;
+        --text-dim: #64748b;
+        --code-bg: rgba(241, 245, 249, 0.88);
+        --input-bg: rgba(255, 255, 255, 0.75);
+        --shadow-glass: 0 16px 42px rgba(15, 23, 42, 0.09);
+      }
+
       * {
         box-sizing: border-box;
-        font-family:
-          system-ui,
-          -apple-system,
-          sans-serif;
       }
+
       body {
         margin: 0;
-        padding: 2rem;
-        background: var(--bg);
+        min-height: 100vh;
+        font-family: var(--font-sans);
         color: var(--text);
-        display: flex;
-        justify-content: center;
+        background-color: var(--bg-base);
+        background-image:
+          radial-gradient(
+            900px 540px at 8% -5%,
+            color-mix(in srgb, var(--accent) 26%, transparent),
+            transparent 65%
+          ),
+          radial-gradient(
+            800px 500px at 95% 12%,
+            var(--bg-orb-2),
+            transparent 62%
+          ),
+          radial-gradient(
+            700px 520px at 50% 105%,
+            var(--bg-orb-3),
+            transparent 65%
+          );
+        background-attachment: fixed;
+        transition:
+          background-color 0.25s ease,
+          color 0.2s ease;
+        padding: 1.25rem 1.5rem 2.5rem;
       }
-      .container {
-        width: 100%;
-        max-width: 780px;
+
+      code,
+      pre,
+      .mono,
+      input.mono {
+        font-family: var(--font-mono);
+      }
+
+      .app-shell {
+        max-width: 1440px;
+        margin: 0 auto;
         display: flex;
         flex-direction: column;
-        gap: 1.25rem;
+        gap: 1rem;
       }
-      .card {
-        background: var(--card);
-        border: 1px solid #334155;
-        border-radius: 12px;
-        padding: 1.25rem;
+
+      .glass {
+        background: var(--glass-bg);
+        backdrop-filter: blur(22px) saturate(165%);
+        -webkit-backdrop-filter: blur(22px) saturate(165%);
+        border: 1px solid var(--glass-border);
+        box-shadow:
+          inset 0 1px 0 var(--glass-highlight),
+          var(--shadow-glass);
+        border-radius: var(--radius-xl);
       }
-      h1 {
-        margin: 0 0 0.25rem;
-        font-size: 1.4rem;
+
+      .glass-sub {
+        background: var(--glass-bg-subtle);
+        backdrop-filter: blur(16px) saturate(145%);
+        -webkit-backdrop-filter: blur(16px) saturate(145%);
+        border: 1px solid var(--glass-border);
+        border-radius: var(--radius-lg);
       }
-      p.sub {
-        margin: 0;
-        color: var(--muted);
-        font-size: 0.88rem;
-      }
-      .label {
-        display: block;
-        font-size: 0.78rem;
-        color: var(--muted);
-        margin: 0.85rem 0 0.35rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-      }
-      .row {
+
+      /* Topbar */
+      .topbar {
+        padding: 0.9rem 1.25rem;
         display: flex;
-        gap: 0.75rem;
         align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
         flex-wrap: wrap;
       }
-      button {
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+      }
+
+      .brand-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: linear-gradient(
+          135deg,
+          var(--accent),
+          color-mix(in srgb, var(--accent) 65%, #0ea5e9)
+        );
+        display: grid;
+        place-items: center;
+        color: #fff;
+        box-shadow: 0 8px 22px var(--accent-glow);
+        flex-shrink: 0;
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .brand p {
+        margin: 0.1rem 0 0;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+
+      .topbar-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.38rem 0.78rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        background: var(--glass-bg-subtle);
+        border: 1px solid var(--glass-border);
+        color: var(--text-muted);
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--text-dim);
+      }
+
+      .status-pill.live {
+        background: var(--ok-soft);
+        border-color: rgba(34, 197, 94, 0.35);
+        color: var(--ok);
+      }
+
+      .status-pill.live .status-dot {
+        background: var(--ok);
+        box-shadow: 0 0 10px var(--ok);
+      }
+
+      .status-pill.alarm {
+        background: var(--danger-soft);
+        border-color: rgba(239, 68, 68, 0.45);
+        color: var(--danger);
+      }
+
+      .status-pill.alarm .status-dot {
+        background: var(--danger);
+      }
+
+      .color-swatches {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.3rem 0.55rem;
+        border-radius: 999px;
+        background: var(--glass-bg-subtle);
+        border: 1px solid var(--glass-border);
+      }
+
+      .swatch {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        cursor: pointer;
+        padding: 0;
+        transition:
+          transform 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      .swatch:hover {
+        transform: scale(1.14);
+      }
+
+      .swatch.active {
+        border-color: var(--text);
+        transform: scale(1.1);
+      }
+
+      .custom-color-wrap {
+        position: relative;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        overflow: hidden;
+        border: 1px solid var(--glass-border);
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        background: conic-gradient(
+          red,
+          yellow,
+          lime,
+          aqua,
+          blue,
+          magenta,
+          red
+        );
+      }
+
+      .custom-color-wrap input[type="color"] {
+        opacity: 0;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
         border: none;
-        border-radius: 8px;
-        padding: 0.6rem 1rem;
+      }
+
+      /* Buttons & Inputs */
+      button {
+        font-family: var(--font-sans);
+        border: 1px solid transparent;
+        border-radius: 11px;
+        padding: 0.52rem 0.92rem;
+        font-size: 0.84rem;
         font-weight: 600;
         cursor: pointer;
-        font-size: 0.88rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.42rem;
+        transition:
+          transform 0.12s ease,
+          background 0.18s ease,
+          border-color 0.18s ease,
+          box-shadow 0.18s ease,
+          opacity 0.15s ease;
       }
-      .btn-primary {
-        background: var(--accent);
-        color: #0f172a;
+
+      button:active:not(:disabled) {
+        transform: translateY(1px);
       }
-      .btn-danger {
-        background: var(--danger);
-        color: #fff;
-      }
-      .btn-secondary {
-        background: #334155;
-        color: #fff;
-      }
+
       button:disabled {
         opacity: 0.45;
         cursor: not-allowed;
       }
-      .badge {
-        padding: 0.25rem 0.6rem;
-        border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        background: #334155;
-        color: var(--muted);
+
+      .btn-accent {
+        background: var(--accent);
+        color: var(--accent-contrast);
+        box-shadow: 0 6px 20px var(--accent-glow);
       }
-      .badge.live {
-        background: rgba(34, 197, 94, 0.2);
+
+      .btn-accent:hover:not(:disabled) {
+        filter: brightness(1.08);
+      }
+
+      .btn-glass {
+        background: var(--glass-bg-elevated);
+        color: var(--text);
+        border-color: var(--glass-border);
+      }
+
+      .btn-glass:hover:not(:disabled) {
+        border-color: var(--accent-border);
+        background: var(--accent-soft);
+      }
+
+      .btn-danger {
+        background: rgba(239, 68, 68, 0.86);
+        color: #fff;
+      }
+
+      .btn-icon {
+        padding: 0.45rem 0.65rem;
+        border-radius: 10px;
+      }
+
+      input[type="text"],
+      .text-input {
+        background: var(--input-bg);
+        border: 1px solid var(--glass-border);
+        color: var(--text);
+        border-radius: 11px;
+        padding: 0.54rem 0.8rem;
+        font-size: 0.84rem;
+        outline: none;
+        transition:
+          border-color 0.18s ease,
+          box-shadow 0.18s ease;
+      }
+
+      input[type="text"]:focus,
+      .text-input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+      }
+
+      /* Disconnect Alarm Banner */
+      .alarm-banner {
+        display: none;
+        padding: 0.85rem 1.15rem;
+        border-radius: var(--radius-lg);
+        background: linear-gradient(
+          135deg,
+          rgba(239, 68, 68, 0.24),
+          rgba(245, 158, 11, 0.14)
+        );
+        border: 1px solid rgba(239, 68, 68, 0.48);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        animation: pulseBorder 1.8s ease-in-out infinite;
+      }
+
+      .alarm-banner.visible {
+        display: flex;
+      }
+
+      @keyframes pulseBorder {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35);
+        }
+        50% {
+          box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+        }
+      }
+
+      /* Top Grid: Connection + Permissions */
+      .setup-grid {
+        display: grid;
+        grid-template-columns: 1.05fr 1.25fr;
+        gap: 1rem;
+      }
+
+      @media (max-width: 1020px) {
+        .setup-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .card-pad {
+        padding: 1.1rem 1.25rem;
+      }
+
+      .section-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .section-title h2 {
+        margin: 0;
+        font-size: 0.96rem;
+        font-weight: 600;
+      }
+
+      .field-label {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin: 0.75rem 0 0.32rem;
+      }
+
+      .input-row {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+      }
+
+      .input-row input {
+        flex: 1;
+        min-width: 0;
+        color: var(--accent);
+      }
+
+      /* 4 Intent-Based Checkboxes */
+      .intent-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+      }
+
+      @media (max-width: 640px) {
+        .intent-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .intent-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+        padding: 0.72rem 0.85rem;
+        border-radius: var(--radius-md);
+        background: var(--glass-bg-subtle);
+        border: 1px solid var(--glass-border);
+        cursor: pointer;
+        transition:
+          border-color 0.16s ease,
+          background 0.16s ease;
+      }
+
+      .intent-card:has(input:checked) {
+        border-color: var(--accent-border);
+        background: var(--accent-soft);
+      }
+
+      .intent-card input[type="checkbox"] {
+        margin-top: 0.2rem;
+        width: 16px;
+        height: 16px;
+        accent-color: var(--accent);
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .intent-title {
+        font-size: 0.85rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+
+      .intent-desc {
+        font-size: 0.73rem;
+        color: var(--text-muted);
+        margin-top: 0.15rem;
+        line-height: 1.35;
+      }
+
+      .risk-tag {
+        font-size: 0.65rem;
+        padding: 0.12rem 0.42rem;
+        border-radius: 999px;
+        font-weight: 600;
+      }
+      .risk-safe {
+        background: var(--ok-soft);
         color: var(--ok);
       }
-      .perms {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 0.75rem;
-        margin-top: 0.75rem;
+      .risk-edit {
+        background: var(--accent-soft);
+        color: var(--accent);
       }
-      .perm-box {
+      .risk-warn {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .risk-danger {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .adv-details {
+        margin-top: 0.7rem;
+      }
+
+      .adv-details summary {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--accent);
+        cursor: pointer;
+        user-select: none;
+        list-style: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+
+      .adv-details summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .adv-cmds-grid {
+        margin-top: 0.55rem;
+        padding: 0.65rem 0.75rem;
+        border-radius: var(--radius-md);
+        background: var(--code-bg);
+        border: 1px solid var(--glass-border);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.42rem;
+      }
+
+      .cmd-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.32rem;
+        padding: 0.24rem 0.52rem;
+        border-radius: 8px;
+        font-size: 0.74rem;
+        font-family: var(--font-mono);
+        background: var(--glass-bg-subtle);
+        border: 1px solid var(--glass-border);
+        cursor: pointer;
+      }
+
+      .cmd-chip input {
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      /* Main Workspace Area: Explorer + Activity Feed + Side Glassy Code Panel */
+      .workspace-layout {
+        display: grid;
+        grid-template-columns: 260px minmax(0, 1fr);
+        gap: 1rem;
+        align-items: start;
+      }
+
+      .workspace-layout.with-code-panel {
+        grid-template-columns: 250px minmax(0, 1.08fr) minmax(340px, 0.92fr);
+      }
+
+      @media (max-width: 1180px) {
+        .workspace-layout,
+        .workspace-layout.with-code-panel {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Folder Tree (Demand Paging) */
+      .tree-panel {
+        padding: 0.95rem 1rem;
+        max-height: 760px;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+
+      .tree-scroll {
+        overflow-y: auto;
+        max-height: 620px;
+        padding-right: 0.2rem;
+      }
+
+      .tree-node {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.28rem 0.45rem;
+        border-radius: 8px;
+        font-size: 0.8rem;
+        cursor: pointer;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .tree-node:hover {
+        background: var(--accent-soft);
+      }
+
+      .tree-node.active-cwd {
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      /* Center Column: Prompt Bar + Response Cards + Interactive Terminal */
+      .center-col {
+        display: flex;
+        flex-direction: column;
+        gap: 0.95rem;
+        min-width: 0;
+      }
+
+      .prompt-bar {
+        padding: 0.85rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+
+      .prompt-input-wrap {
+        display: flex;
+        gap: 0.6rem;
+        align-items: center;
+      }
+
+      .prompt-input-wrap input {
+        flex: 1;
+        font-size: 0.9rem;
+        padding: 0.68rem 0.9rem;
+      }
+
+      /* Collapsible Glassy Response Activity Box */
+      .responses-feed {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+      }
+
+      .response-box {
+        position: relative;
+        border-radius: var(--radius-xl);
+        background: var(--glass-bg);
+        backdrop-filter: blur(22px) saturate(165%);
+        -webkit-backdrop-filter: blur(22px) saturate(165%);
+        border: 1px solid var(--glass-border);
+        box-shadow:
+          inset 0 1px 0 var(--glass-highlight),
+          var(--shadow-glass);
+        overflow: hidden;
+        transition: border-color 0.2s ease;
+      }
+
+      .response-box.active-turn {
+        border-color: var(--accent-border);
+      }
+
+      .response-header {
+        width: 100%;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 0.85rem 1.1rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        color: var(--text);
+        text-align: left;
+      }
+
+      .response-header:hover {
+        background: var(--accent-soft);
+      }
+
+      .response-header-left {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .chevron {
+        transition: transform 0.2s ease;
+        flex-shrink: 0;
+        color: var(--text-muted);
+      }
+
+      .response-box.collapsed .chevron {
+        transform: rotate(-90deg);
+      }
+
+      .response-box.collapsed .response-body {
+        display: none;
+      }
+
+      .response-title {
+        font-size: 0.88rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .response-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        flex-shrink: 0;
+      }
+
+      .mini-pill {
+        font-size: 0.7rem;
+        font-weight: 600;
+        padding: 0.18rem 0.52rem;
+        border-radius: 999px;
+        background: var(--glass-bg-subtle);
+        border: 1px solid var(--glass-border);
+        color: var(--text-muted);
+      }
+
+      .mini-pill.running {
+        background: var(--accent-soft);
+        border-color: var(--accent-border);
+        color: var(--accent);
+      }
+
+      .mini-pill.ok {
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+
+      .mini-pill.err {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .response-body {
+        padding: 0.15rem 1.1rem 2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.7rem;
+      }
+
+      .response-footer-time {
+        position: absolute;
+        right: 0.95rem;
+        bottom: 0.5rem;
+        font-size: 0.69rem;
+        color: var(--text-dim);
+        font-family: var(--font-mono);
+        pointer-events: none;
+      }
+
+      /* Terminal Command Entry inside Activity Box */
+      .cmd-entry {
+        border-radius: var(--radius-md);
+        background: var(--code-bg);
+        border: 1px solid var(--glass-border);
+        overflow: hidden;
+      }
+
+      .cmd-entry-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        padding: 0.52rem 0.75rem;
+        border-bottom: 1px solid var(--glass-border);
+        font-size: 0.78rem;
+      }
+
+      .cmd-line-text {
+        font-family: var(--font-mono);
+        color: var(--accent);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 1;
+      }
+
+      .cmd-output {
+        margin: 0;
+        padding: 0.6rem 0.75rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1.45;
+        max-height: 220px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        color: var(--text);
+      }
+
+      .cmd-output.err-text {
+        color: #f87171;
+      }
+
+      /* File Change Pills */
+      .file-pills-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.48rem;
+      }
+
+      .file-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.38rem 0.68rem;
+        border-radius: 10px;
+        background: var(--glass-bg-elevated);
+        border: 1px solid var(--glass-border);
+        color: var(--text);
+        font-size: 0.77rem;
+        cursor: pointer;
+        transition:
+          border-color 0.15s ease,
+          transform 0.12s ease,
+          background 0.15s ease;
+      }
+
+      .file-pill:hover {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        transform: translateY(-1px);
+      }
+
+      .file-pill.active-file {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px var(--accent-soft);
+      }
+
+      .diff-add {
+        color: var(--ok);
+        font-family: var(--font-mono);
+        font-weight: 600;
+        font-size: 0.72rem;
+      }
+
+      .diff-del {
+        color: var(--danger);
+        font-family: var(--font-mono);
+        font-weight: 600;
+        font-size: 0.72rem;
+      }
+
+      /* Side-by-Side Glassy Code Panel */
+      .code-panel {
+        display: none;
+        flex-direction: column;
+        max-height: 760px;
+        position: sticky;
+        top: 1rem;
+        overflow: hidden;
+      }
+
+      .code-panel.open {
+        display: flex;
+      }
+
+      .code-panel-header {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--glass-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+      }
+
+      .code-panel-body {
+        overflow: auto;
+        background: var(--code-bg);
+        flex: 1;
+        padding: 0.65rem 0;
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        line-height: 1.55;
+      }
+
+      .code-line {
+        display: grid;
+        grid-template-columns: 46px minmax(0, 1fr);
+        padding: 0 0.9rem 0 0.4rem;
+      }
+
+      .code-line:hover {
+        background: var(--accent-soft);
+      }
+
+      .line-num {
+        text-align: right;
+        padding-right: 0.8rem;
+        color: var(--text-dim);
+        user-select: none;
+      }
+
+      .line-code {
+        white-space: pre;
+        overflow-x: visible;
+      }
+
+      /* Built-in Sandboxed Terminal Card */
+      .local-term-card {
+        padding: 0.9rem 1.05rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+
+      .local-term-output {
+        background: var(--code-bg);
+        border: 1px solid var(--glass-border);
+        border-radius: var(--radius-md);
+        padding: 0.7rem 0.85rem;
+        height: 185px;
+        overflow-y: auto;
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        line-height: 1.48;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .term-prompt-row {
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        background: #0f172a;
-        padding: 0.75rem;
-        border-radius: 8px;
-        border: 1px solid #334155;
-        cursor: pointer;
+        background: var(--input-bg);
+        border: 1px solid var(--glass-border);
+        border-radius: var(--radius-md);
+        padding: 0.32rem 0.65rem;
       }
-      .url-box {
-        display: flex;
-        gap: 0.5rem;
+
+      .term-prompt-row:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
       }
-      input[type="text"] {
-        flex: 1;
-        background: #0f172a;
-        border: 1px solid #334155;
+
+      .term-cwd-tag {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
         color: var(--accent);
-        padding: 0.6rem;
-        border-radius: 8px;
-        font-family: monospace;
-        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: nowrap;
       }
-      .log {
-        background: #020617;
-        border: 1px solid #1e293b;
-        border-radius: 8px;
-        padding: 0.75rem;
-        height: 220px;
-        overflow-y: auto;
-        font-family: monospace;
+
+      .term-prompt-row input {
+        flex: 1;
+        border: none;
+        background: transparent;
+        color: var(--text);
+        font-family: var(--font-mono);
         font-size: 0.8rem;
-        color: #cbd5e1;
+        outline: none;
+        padding: 0.3rem 0;
       }
-      .log-entry {
-        margin-bottom: 0.35rem;
+
+      .empty-hint {
+        padding: 1.6rem 1rem;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 0.84rem;
       }
-      .log-entry.err {
-        color: #f87171;
+
+      /* Scrollbars */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
       }
-      .log-entry.ok {
-        color: #4ade80;
+      ::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.28);
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(148, 163, 184, 0.45);
       }
     </style>
   </head>
   <body>
-    <div class="container">
-      <div class="card">
-        <div class="row" style="justify-content: space-between">
-          <div>
-            <h1>Live Folder MCP Bridge</h1>
-            <p class="sub">
-              Register the static MCP URL once. Paste the temporary session
-              token in chat to activate the agent.
-            </p>
+    <div class="app-shell">
+      <!-- Top Bar -->
+      <header class="glass topbar">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 17 10 11 4 5"></polyline>
+              <line x1="12" y1="19" x2="20" y2="19"></line>
+            </svg>
           </div>
-          <span id="statusBadge" class="badge">Disconnected</span>
+          <div>
+            <h1>Live Folder MCP Terminal</h1>
+            <p>Zero-escape browser sandbox • RAM-only live inspector</p>
+          </div>
         </div>
 
-        <div class="row" style="margin-top: 1rem">
-          <button id="connectBtn" class="btn-primary">
-            Select Folder & Connect
-          </button>
-          <button id="disconnectBtn" class="btn-danger" disabled>
-            Disconnect
-          </button>
-          <span id="folderLabel" style="color: var(--muted); font-size: 0.85rem"
-            >No folder selected</span
-          >
-        </div>
+        <div class="topbar-controls">
+          <span id="statusBadge" class="status-pill">
+            <span class="status-dot"></span>
+            <span id="statusText">Disconnected</span>
+          </span>
 
-        <span class="label"
-          >Static MCP Server URL (Add once in AI client settings)</span
-        >
-        <div class="url-box">
-          <input id="mcpUrl" type="text" readonly />
-          <button id="copyUrlBtn" class="btn-secondary">Copy URL</button>
-        </div>
+          <div class="color-swatches" title="Accent theme color">
+            <button type="button" class="swatch active" data-color="#3b82f6" style="background:#3b82f6" aria-label="Blue accent"></button>
+            <button type="button" class="swatch" data-color="#8b5cf6" style="background:#8b5cf6" aria-label="Violet accent"></button>
+            <button type="button" class="swatch" data-color="#10b981" style="background:#10b981" aria-label="Emerald accent"></button>
+            <button type="button" class="swatch" data-color="#f59e0b" style="background:#f59e0b" aria-label="Amber accent"></button>
+            <button type="button" class="swatch" data-color="#f43f5e" style="background:#f43f5e" aria-label="Rose accent"></button>
+            <label class="custom-color-wrap" title="Pick custom accent color">
+              <input id="customColorPicker" type="color" value="#3b82f6" aria-label="Custom accent color" />
+            </label>
+          </div>
 
-        <span class="label"
-          >Temporary Session Token (Paste in chat to attach this folder)</span
-        >
-        <div class="url-box">
-          <input
-            id="sessionToken"
-            type="text"
-            readonly
-            placeholder="Connect a folder to generate a temporary token..."
-          />
-          <button id="copyTokenBtn" class="btn-secondary" disabled>
-            Copy Token
+          <button id="soundToggleBtn" type="button" class="btn-glass btn-icon" title="Toggle disconnect alarm sound">
+            <span id="soundIcon">🔔</span>
           </button>
-          <button id="copyPromptBtn" class="btn-primary" disabled>
-            Copy Chat Prompt
+
+          <button id="themeToggleBtn" type="button" class="btn-glass btn-icon" title="Toggle Light / Dark mode">
+            <span id="themeIcon">🌙</span>
           </button>
+        </div>
+      </header>
+
+      <!-- Disconnect Alarm Banner -->
+      <div id="alarmBanner" class="alarm-banner" role="alert">
+        <div>
+          <strong id="alarmTitle">Connection Disconnected</strong>
+          <div id="alarmReason" style="font-size:0.8rem; opacity:0.92; margin-top:0.15rem">
+            The session token expired or the shared folder is no longer accessible.
+          </div>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-shrink:0">
+          <button id="reconnectBannerBtn" type="button" class="btn-accent">Reconnect Folder</button>
+          <button id="dismissAlarmBtn" type="button" class="btn-glass">Dismiss</button>
         </div>
       </div>
 
-      <div class="card">
-        <strong>Granular Permissions (Live Firewall)</strong>
-        <p class="sub">
-          Changes take effect immediately—enforced in both the browser and the
-          server.
-        </p>
-        <div class="perms">
-          <label class="perm-box"
-            ><input type="checkbox" id="permRead" checked /> Read</label
-          >
-          <label class="perm-box"
-            ><input type="checkbox" id="permWrite" /> Write</label
-          >
-          <label class="perm-box"
-            ><input type="checkbox" id="permCreate" /> Create</label
-          >
-          <label class="perm-box"
-            ><input type="checkbox" id="permDelete" /> Delete</label
-          >
-        </div>
-      </div>
+      <!-- Setup Grid: Connection + 4 Intent Permissions -->
+      <section class="setup-grid">
+        <!-- Connection & Token Card -->
+        <div class="glass card-pad">
+          <div class="section-title">
+            <h2>Folder Bridge &amp; Session</h2>
+            <span id="folderLabel" style="font-size:0.78rem; color:var(--text-muted)">No folder selected</span>
+          </div>
 
-      <div class="card">
-        <div
-          class="row"
-          style="justify-content: space-between; margin-bottom: 0.5rem"
-        >
-          <strong>Live Audit Log</strong>
-          <button
-            id="clearLogBtn"
-            class="btn-secondary"
-            style="padding: 0.3rem 0.65rem; font-size: 0.75rem"
-          >
-            Clear
-          </button>
+          <div style="display:flex; gap:0.6rem; flex-wrap:wrap">
+            <button id="connectBtn" type="button" class="btn-accent">Select Folder &amp; Connect</button>
+            <button id="disconnectBtn" type="button" class="btn-danger" disabled>Disconnect</button>
+            <button id="copyPromptBtn" type="button" class="btn-glass" disabled>Copy Chat Prompt</button>
+          </div>
+
+          <label class="field-label" for="mcpUrl">Static MCP Endpoint URL</label>
+          <div class="input-row">
+            <input id="mcpUrl" class="mono" type="text" readonly />
+            <button id="copyUrlBtn" type="button" class="btn-glass">Copy</button>
+          </div>
+
+          <label class="field-label" for="sessionToken">Temporary Session Token (RAM only)</label>
+          <div class="input-row">
+            <input id="sessionToken" class="mono" type="text" readonly placeholder="Connect a folder to mint a temporary token..." />
+            <button id="copyTokenBtn" type="button" class="btn-glass" disabled>Copy</button>
+          </div>
         </div>
-        <div id="log" class="log"></div>
-      </div>
+
+        <!-- Intent-Based Terminal Permissions Card -->
+        <div class="glass card-pad">
+          <div class="section-title">
+            <h2>Terminal Permissions (Live Zero-Trust Firewall)</h2>
+            <span style="font-size:0.74rem; color:var(--text-muted)">Enforced on parser + browser</span>
+          </div>
+
+          <div class="intent-grid">
+            <label class="intent-card">
+              <input type="checkbox" id="permRead" checked />
+              <div>
+                <div class="intent-title">Read &amp; Search Files <span class="risk-tag risk-safe">Safe</span></div>
+                <div class="intent-desc">Unlocks: <code>ls, find, grep, cat, head, tail, pwd, |</code></div>
+              </div>
+            </label>
+
+            <label class="intent-card">
+              <input type="checkbox" id="permCreateEdit" checked />
+              <div>
+                <div class="intent-title">Create &amp; Edit Files <span class="risk-tag risk-edit">Write</span></div>
+                <div class="intent-desc">Unlocks: <code>mkdir, touch, cp, sed -i, &gt;, &gt;&gt;, &lt;&lt;</code></div>
+              </div>
+            </label>
+
+            <label class="intent-card">
+              <input type="checkbox" id="permMoveRename" />
+              <div>
+                <div class="intent-title">Move &amp; Rename Files <span class="risk-tag risk-warn">Refactor</span></div>
+                <div class="intent-desc">Unlocks: <code>mv</code> (files &amp; folders)</div>
+              </div>
+            </label>
+
+            <label class="intent-card">
+              <input type="checkbox" id="permDelete" />
+              <div>
+                <div class="intent-title">Delete Files &amp; Folders <span class="risk-tag risk-danger">Destructive</span></div>
+                <div class="intent-desc">Unlocks: <code>rm</code> (including <code>-r</code> and <code>-f</code>)</div>
+              </div>
+            </label>
+          </div>
+
+          <details class="adv-details">
+            <summary>Show advanced commands ▾</summary>
+            <div id="advCommandsGrid" class="adv-cmds-grid"></div>
+          </details>
+        </div>
+      </section>
+
+      <!-- Main Workspace: Explorer | Activity + Prompt + Local Terminal | Glassy Code Panel -->
+      <main id="workspaceLayout" class="workspace-layout">
+        <!-- Left: Demand-Paged Folder Explorer -->
+        <aside class="glass tree-panel">
+          <div class="section-title" style="margin-bottom:0">
+            <h2>Shared Folder</h2>
+            <button id="refreshTreeBtn" type="button" class="btn-glass btn-icon" style="font-size:0.74rem" disabled>Refresh</button>
+          </div>
+          <div style="font-size:0.74rem; color:var(--text-muted)">
+            CWD: <code id="cwdBadge" style="color:var(--accent)">/</code>
+          </div>
+          <div id="treeContainer" class="tree-scroll">
+            <div class="empty-hint">Connect a folder to view its live demand-paged tree.</div>
+          </div>
+        </aside>
+
+        <!-- Center: Prompt Composer + Per-Response Glassy Boxes + Built-in Terminal -->
+        <section class="center-col">
+          <!-- Prompt Composer Bar -->
+          <div class="glass prompt-bar">
+            <div class="section-title" style="margin-bottom:0">
+              <h2>AI Prompt &amp; Live Activity Feed</h2>
+              <div style="display:flex; gap:0.4rem">
+                <button id="newTurnBtn" type="button" class="btn-glass" style="padding:0.3rem 0.65rem; font-size:0.75rem">+ New Box</button>
+                <button id="clearFeedBtn" type="button" class="btn-glass" style="padding:0.3rem 0.65rem; font-size:0.75rem">Clear RAM</button>
+              </div>
+            </div>
+            <div class="prompt-input-wrap">
+              <input
+                id="promptInput"
+                type="text"
+                placeholder="Write a prompt for your AI and hit Enter (copies prompt + live [TERMINAL PERMISSIONS] & opens activity box)..."
+              />
+              <button id="sendPromptBtn" type="button" class="btn-accent">Send / Copy</button>
+            </div>
+          </div>
+
+          <!-- Per-Response Collapsible Glassy Boxes -->
+          <div id="responsesFeed" class="responses-feed">
+            <div id="feedEmpty" class="glass empty-hint">
+              No AI activity yet. Type a prompt above and hit Enter, or invoke <code>terminal</code> from your MCP client.
+            </div>
+          </div>
+
+          <!-- Built-in Sandboxed Terminal (RAM) -->
+          <div class="glass local-term-card">
+            <div class="section-title" style="margin-bottom:0">
+              <h2>Interactive Sandboxed Terminal</h2>
+              <button id="clearLocalTermBtn" type="button" class="btn-glass" style="padding:0.25rem 0.6rem; font-size:0.74rem">Clear</button>
+            </div>
+            <div id="localTermOutput" class="local-term-output">Ready. Connect a folder to run sandboxed commands directly in RAM.</div>
+            <div class="term-prompt-row">
+              <span id="termCwdTag" class="term-cwd-tag">/ $</span>
+              <input
+                id="localTermInput"
+                type="text"
+                placeholder="Try: mkdir -p src && cat << 'EOF' > src/app.js ... or ls -la"
+                disabled
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Side-by-Side Glassy Code Panel -->
+        <aside id="codePanel" class="glass code-panel" aria-label="Shared folder code preview">
+          <div class="code-panel-header">
+            <div style="min-width:0">
+              <div id="codePanelTitle" style="font-size:0.88rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">
+                No file open
+              </div>
+              <div id="codePanelMeta" style="font-size:0.72rem; color:var(--text-muted); margin-top:0.12rem"></div>
+            </div>
+            <div style="display:flex; gap:0.35rem; flex-shrink:0">
+              <button id="refreshCodeBtn" type="button" class="btn-glass btn-icon" title="Reload from shared folder">↻</button>
+              <button id="copyCodeBtn" type="button" class="btn-glass btn-icon" title="Copy file content">Copy</button>
+              <button id="closeCodeBtn" type="button" class="btn-glass btn-icon" title="Close code panel">✕</button>
+            </div>
+          </div>
+          <div id="codePanelBody" class="code-panel-body"></div>
+        </aside>
+      </main>
     </div>
 
     <script>
@@ -262,62 +1256,268 @@
         "__pycache__",
         ".venv",
         "venv",
-        "dist",
-        "build",
-        ".next",
       ]);
+
       const BLOCKED_REGEX = [
         /^\.env(\..+)?$/i,
         /\.(pem|key|p12|pfx)$/i,
         /^id_(rsa|ed25519)/i,
         /^\.(npmrc|pypirc)$/i,
       ];
-      const MAX_SEARCH_FILE_BYTES = 512 * 1024;
 
+      const INTENT_GROUPS = {
+        read: ["ls", "find", "grep", "cat", "head", "tail", "pwd", "|", "sed"],
+        create_edit: ["mkdir", "touch", "cp", "sed -i", ">", ">>", "<<"],
+        move_rename: ["mv"],
+        delete: ["rm"],
+      };
+
+      const GROUP_CHECKBOX_IDS = {
+        read: "permRead",
+        create_edit: "permCreateEdit",
+        move_rename: "permMoveRename",
+        delete: "permDelete",
+      };
+
+      const MAX_SEARCH_FILE_BYTES = 512 * 1024;
+      const $ = (id) => document.getElementById(id);
+
+      // Pure RAM State
       let rootDirHandle = null;
       let ws = null;
       let pingTimer = null;
+      let watchdogTimer = null;
+      let intentionalDisconnect = false;
+      let sessionToken = "";
+      let currentCwd = "";
+      let openFolders = new Set([""]);
+      let latestTree = null;
+      let soundEnabled = true;
+      let audioCtx = null;
 
-      const $ = (id) => document.getElementById(id);
-      $("mcpUrl").value = `${location.origin}/api/mcp`;
+      // RAM Response Activity State
+      let turnCounter = 0;
+      const responseTurns = []; // { id, title, collapsed, createdAt, updatedAt, status, items: [], fileChanges: Map }
+      let activeTurnId = null;
+      let currentCodeFile = null;
+      const termHistory = [];
+      let termHistIdx = -1;
 
-      const getPerms = () => ({
-        read: $("permRead").checked,
-        write: $("permWrite").checked,
-        create: $("permCreate").checked,
-        delete: $("permDelete").checked,
-      });
-
-      function addLog(msg, cls = "") {
-        const div = document.createElement("div");
-        div.className = `log-entry ${cls}`;
-        div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
-        $("log").appendChild(div);
-        $("log").scrollTop = $("log").scrollHeight;
+      // Command-level overrides (default matches the 4 intent checkboxes)
+      const commandStates = {};
+      for (const [group, cmds] of Object.entries(INTENT_GROUPS)) {
+        const defVal = group === "read" || group === "create_edit";
+        for (const cmd of cmds) commandStates[cmd] = defVal;
       }
 
+      $("mcpUrl").value = `${location.origin}/api/mcp`;
+
+      // ---------- Theme & Accent Color ----------
+      function applyAccent(hex) {
+        document.documentElement.style.setProperty("--accent", hex);
+        $("customColorPicker").value = hex;
+        document.querySelectorAll(".swatch").forEach((sw) => {
+          sw.classList.toggle("active", sw.dataset.color.toLowerCase() === hex.toLowerCase());
+        });
+      }
+
+      document.querySelectorAll(".swatch").forEach((sw) => {
+        sw.addEventListener("click", () => applyAccent(sw.dataset.color));
+      });
+      $("customColorPicker").addEventListener("input", (e) => applyAccent(e.target.value));
+
+      $("themeToggleBtn").addEventListener("click", () => {
+        const html = document.documentElement;
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        html.setAttribute("data-theme", next);
+        $("themeIcon").textContent = next === "dark" ? "🌙" : "☀️";
+      });
+
+      // ---------- Web Audio Pop + Disconnect Alarm ----------
+      function unlockAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+        } catch (_) {}
+      }
+
+      function playDisconnectSound() {
+        if (!soundEnabled) return;
+        try {
+          unlockAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+
+          // Crisp percussive "pop" transient
+          const popOsc = audioCtx.createOscillator();
+          const popGain = audioCtx.createGain();
+          popOsc.type = "sine";
+          popOsc.frequency.setValueAtTime(620, now);
+          popOsc.frequency.exponentialRampToValueAtTime(140, now + 0.08);
+          popGain.gain.setValueAtTime(0.32, now);
+          popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          popOsc.connect(popGain).connect(audioCtx.destination);
+          popOsc.start(now);
+          popOsc.stop(now + 0.095);
+
+          // Alert chime (two descending warning tones)
+          [0.11, 0.28].forEach((offset, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(idx === 0 ? 780 : 520, now + offset);
+            gain.gain.setValueAtTime(0.001, now + offset);
+            gain.gain.linearRampToValueAtTime(0.22, now + offset + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.17);
+          });
+        } catch (_) {}
+      }
+
+      $("soundToggleBtn").addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        $("soundIcon").textContent = soundEnabled ? "🔔" : "🔕";
+        if (soundEnabled) unlockAudio();
+      });
+
+      function triggerDisconnectAlarm(reason) {
+        playDisconnectSound();
+        $("alarmReason").textContent = reason;
+        $("alarmBanner").classList.add("visible");
+        $("statusBadge").classList.remove("live");
+        $("statusBadge").classList.add("alarm");
+        $("statusText").textContent = "Disconnected (Alert)";
+      }
+
+      $("dismissAlarmBtn").addEventListener("click", () => {
+        $("alarmBanner").classList.remove("visible");
+        $("statusBadge").classList.remove("alarm");
+        $("statusText").textContent = "Disconnected";
+      });
+      $("reconnectBannerBtn").addEventListener("click", () => {
+        $("alarmBanner").classList.remove("visible");
+        $("connectBtn").click();
+      });
+
+      // ---------- Permissions UI & Sync ----------
+      function getPerms() {
+        return {
+          read: $("permRead").checked,
+          create_edit: $("permCreateEdit").checked,
+          move_rename: $("permMoveRename").checked,
+          delete: $("permDelete").checked,
+          commands: { ...commandStates },
+        };
+      }
+
+      function buildPermissionsBlock() {
+        const allowed = [];
+        const disabled = [];
+        const list = [
+          "ls", "find", "grep", "cat", "head", "tail", "pwd", "|",
+          "mkdir", "touch", "cp", "sed", "sed -i", ">", ">>", "<<",
+          "mv", "rm",
+        ];
+        for (const cmd of list) {
+          if (commandStates[cmd]) allowed.push(cmd);
+          else disabled.push(cmd);
+        }
+        return (
+          "[TERMINAL PERMISSIONS]\n" +
+          `Allowed Commands: ${allowed.join(", ") || "(none)"}\n` +
+          `Disabled by User: ${disabled.join(", ") || "(none)"}\n` +
+          "Rule: Only use Allowed Commands. If you need a Disabled command (like deleting or moving a file), stop and ask the user to enable that permission or handle it manually."
+        );
+      }
+
+      function syncGroupCheckboxesFromCommands() {
+        for (const [group, cmds] of Object.entries(INTENT_GROUPS)) {
+          const cb = $(GROUP_CHECKBOX_IDS[group]);
+          const onCount = cmds.filter((c) => !!commandStates[c]).length;
+          cb.checked = onCount > 0;
+          cb.indeterminate = onCount > 0 && onCount < cmds.length;
+        }
+      }
+
+      function renderAdvancedCommands() {
+        const container = $("advCommandsGrid");
+        container.innerHTML = "";
+        for (const [group, cmds] of Object.entries(INTENT_GROUPS)) {
+          for (const cmd of cmds) {
+            const label = document.createElement("label");
+            label.className = "cmd-chip";
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            input.checked = !!commandStates[cmd];
+            input.dataset.cmd = cmd;
+            input.dataset.group = group;
+            input.addEventListener("change", () => {
+              commandStates[cmd] = input.checked;
+              syncGroupCheckboxesFromCommands();
+              pushPermissionsUpdate();
+            });
+            const span = document.createElement("span");
+            span.textContent = cmd;
+            label.appendChild(input);
+            label.appendChild(span);
+            container.appendChild(label);
+          }
+        }
+      }
+
+      function pushPermissionsUpdate() {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            type: "permissions_update",
+            permissions: getPerms(),
+          }));
+        }
+      }
+
+      for (const [group, cbId] of Object.entries(GROUP_CHECKBOX_IDS)) {
+        $(cbId).addEventListener("change", () => {
+          const val = $(cbId).checked;
+          $(cbId).indeterminate = false;
+          for (const cmd of INTENT_GROUPS[group]) {
+            commandStates[cmd] = val;
+          }
+          renderAdvancedCommands();
+          pushPermissionsUpdate();
+        });
+      }
+      renderAdvancedCommands();
+
+      // ---------- Safe Path & Browser File System Primitives ----------
       function parseSafeSegments(relPath, allowRoot = false) {
         const cleaned = (relPath || "").trim().replace(/\\/g, "/");
         if (!cleaned || cleaned === "." || cleaned === "/") {
           if (allowRoot) return [];
           throw new Error("Path is required.");
         }
-        if (
-          cleaned.startsWith("/") ||
-          cleaned.includes(":") ||
-          cleaned.includes("\0")
-        ) {
-          throw new Error("Invalid path.");
+        if (cleaned.startsWith("/") || cleaned.includes(":") || cleaned.includes("\0")) {
+          throw new Error("Absolute paths and drive letters are forbidden.");
         }
-        const parts = cleaned.split("/").filter(Boolean);
-        for (const seg of parts) {
-          if (seg === "." || seg === "..")
-            throw new Error("Path traversal blocked.");
-          if (BLOCKED_SEGMENTS.has(seg.toLowerCase()))
-            throw new Error(`Blocked directory: ${seg}`);
-          if (BLOCKED_REGEX.some((rx) => rx.test(seg)))
-            throw new Error(`Blocked sensitive file: ${seg}`);
+        const rawParts = cleaned.split("/").filter(Boolean);
+        const parts = [];
+        for (const seg of rawParts) {
+          if (seg === "..") throw new Error("Path traversal ('..') is forbidden.");
+          if (seg === ".") continue;
+          if (BLOCKED_SEGMENTS.has(seg.toLowerCase())) {
+            throw new Error(`Access to '${seg}' is blocked by security policy.`);
+          }
+          if (BLOCKED_REGEX.some((rx) => rx.test(seg))) {
+            throw new Error(`Access to sensitive file '${seg}' is blocked.`);
+          }
+          parts.push(seg);
         }
+        if (!parts.length && !allowRoot) throw new Error("Path is required.");
         return parts;
       }
 
@@ -329,51 +1529,69 @@
         return dir;
       }
 
-      async function listRecursive(
-        dirHandle,
-        prefix,
-        recursive,
-        maxEntries,
-        out,
-      ) {
+      async function statEntry(segments) {
+        if (!segments.length) return { exists: true, kind: "directory", size: 0 };
+        const parentSegs = segments.slice(0, -1);
+        const name = segments[segments.length - 1];
+        let parentDir;
+        try {
+          parentDir = await resolveDir(parentSegs, false);
+        } catch (_) {
+          return { exists: false, kind: null, size: 0 };
+        }
+        try {
+          const fh = await parentDir.getFileHandle(name, { create: false });
+          const f = await fh.getFile();
+          return { exists: true, kind: "file", size: f.size };
+        } catch (_) {}
+        try {
+          await parentDir.getDirectoryHandle(name, { create: false });
+          return { exists: true, kind: "directory", size: 0 };
+        } catch (_) {}
+        return { exists: false, kind: null, size: 0 };
+      }
+
+      async function listDirEntries(dirHandle, prefix, opts, out) {
+        const items = [];
         for await (const [name, handle] of dirHandle.entries()) {
-          if (out.length >= maxEntries) return;
-          if (
-            BLOCKED_SEGMENTS.has(name.toLowerCase()) ||
-            BLOCKED_REGEX.some((rx) => rx.test(name))
-          )
+          if (BLOCKED_SEGMENTS.has(name.toLowerCase()) || BLOCKED_REGEX.some((rx) => rx.test(name))) {
             continue;
+          }
+          if (!opts.include_hidden && name.startsWith(".")) continue;
+          items.push([name, handle]);
+        }
+        items.sort((a, b) => {
+          if (a[1].kind !== b[1].kind) return a[1].kind === "directory" ? -1 : 1;
+          return a[0].localeCompare(b[0]);
+        });
+        for (const [name, handle] of items) {
+          if (out.length >= opts.max_entries) return;
           const full = prefix ? `${prefix}/${name}` : name;
-          out.push({ path: full, kind: handle.kind });
-          if (recursive && handle.kind === "directory") {
-            await listRecursive(handle, full, true, maxEntries, out);
+          let size = 0;
+          if (handle.kind === "file") {
+            try {
+              const f = await handle.getFile();
+              size = f.size;
+            } catch (_) {}
+          }
+          out.push({ path: full, name, kind: handle.kind, size });
+          if (opts.recursive && handle.kind === "directory") {
+            await listDirEntries(handle, full, opts, out);
           }
         }
       }
 
-      async function searchRecursive(
-        dirHandle,
-        prefix,
-        queryLower,
-        maxResults,
-        matches,
-      ) {
+      async function grepDirEntries(dirHandle, prefix, rx, opts, matches) {
         for await (const [name, handle] of dirHandle.entries()) {
-          if (matches.length >= maxResults) return;
-          if (
-            BLOCKED_SEGMENTS.has(name.toLowerCase()) ||
-            BLOCKED_REGEX.some((rx) => rx.test(name))
-          )
+          if (matches.length >= opts.max_results) return;
+          if (BLOCKED_SEGMENTS.has(name.toLowerCase()) || BLOCKED_REGEX.some((rxB) => rxB.test(name))) {
             continue;
+          }
           const full = prefix ? `${prefix}/${name}` : name;
           if (handle.kind === "directory") {
-            await searchRecursive(
-              handle,
-              full,
-              queryLower,
-              maxResults,
-              matches,
-            );
+            if (opts.recursive) {
+              await grepDirEntries(handle, full, rx, opts, matches);
+            }
           } else {
             try {
               const file = await handle.getFile();
@@ -382,13 +1600,10 @@
               if (text.includes("\0")) continue;
               const lines = text.split(/\r?\n/);
               for (let i = 0; i < lines.length; i++) {
-                if (lines[i].toLowerCase().includes(queryLower)) {
-                  matches.push({
-                    path: full,
-                    line: i + 1,
-                    text: lines[i].trim().slice(0, 180),
-                  });
-                  if (matches.length >= maxResults) return;
+                rx.lastIndex = 0;
+                if (rx.test(lines[i])) {
+                  matches.push({ path: full, line: i + 1, text: lines[i] });
+                  if (matches.length >= opts.max_results) return;
                 }
               }
             } catch (_) {}
@@ -396,297 +1611,957 @@
         }
       }
 
+      async function countFileLinesFromHandle(fh) {
+        try {
+          const f = await fh.getFile();
+          if (f.size > 1024 * 1024) return 0;
+          const txt = await f.text();
+          return txt ? txt.split(/\r?\n/).length : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      async function copyRecursive(srcHandle, dstOutPath, dstParentDir, dstName, outFiles) {
+        if (srcHandle.kind === "file") {
+          const srcFile = await srcHandle.getFile();
+          const data = await srcFile.arrayBuffer();
+          const dstFh = await dstParentDir.getFileHandle(dstName, { create: true });
+          const writable = await dstFh.createWritable();
+          await writable.write(data);
+          await writable.close();
+          const lines = await countFileLinesFromHandle(dstFh);
+          outFiles.push({ path: dstOutPath, lines });
+          return;
+        }
+        const dstDir = await dstParentDir.getDirectoryHandle(dstName, { create: true });
+        for await (const [name, child] of srcHandle.entries()) {
+          if (BLOCKED_SEGMENTS.has(name.toLowerCase()) || BLOCKED_REGEX.some((rx) => rx.test(name))) {
+            continue;
+          }
+          await copyRecursive(child, `${dstOutPath}/${name}`, dstDir, name, outFiles);
+        }
+      }
+
+      async function collectFileLineCounts(handle, pathPrefix, outList) {
+        if (handle.kind === "file") {
+          const lines = await countFileLinesFromHandle(handle);
+          outList.push({ path: pathPrefix, lines });
+          return;
+        }
+        for await (const [name, child] of handle.entries()) {
+          if (BLOCKED_SEGMENTS.has(name.toLowerCase()) || BLOCKED_REGEX.some((rx) => rx.test(name))) {
+            continue;
+          }
+          await collectFileLineCounts(child, `${pathPrefix}/${name}`, outList);
+        }
+      }
+
+      async function buildTreeNode(dirHandle, relPath, openSet, counter, maxEntries) {
+        const node = {
+          name: relPath ? relPath.split("/").pop() : rootDirHandle.name,
+          path: relPath,
+          type: "directory",
+          isOpen: openSet.has(relPath),
+          children: [],
+        };
+        if (!node.isOpen || counter.count >= maxEntries) return node;
+
+        const entries = [];
+        for await (const [name, handle] of dirHandle.entries()) {
+          if (BLOCKED_SEGMENTS.has(name.toLowerCase()) || BLOCKED_REGEX.some((rx) => rx.test(name))) {
+            continue;
+          }
+          entries.push([name, handle]);
+        }
+        entries.sort((a, b) => {
+          if (a[1].kind !== b[1].kind) return a[1].kind === "directory" ? -1 : 1;
+          return a[0].localeCompare(b[0]);
+        });
+
+        for (const [name, handle] of entries) {
+          if (counter.count >= maxEntries) {
+            counter.truncated = true;
+            break;
+          }
+          counter.count++;
+          const childPath = relPath ? `${relPath}/${name}` : name;
+          if (handle.kind === "directory") {
+            node.children.push(await buildTreeNode(handle, childPath, openSet, counter, maxEntries));
+          } else {
+            node.children.push({
+              name,
+              path: childPath,
+              type: "file",
+            });
+          }
+        }
+        return node;
+      }
+
       async function handleRpc(action, payload) {
         if (!rootDirHandle) throw new Error("No folder connected.");
         const perms = getPerms();
 
-        if (action === "list_files") {
-          if (!perms.read) throw new Error("Read permission disabled.");
+        if (action === "fs_stat") {
+          const segs = parseSafeSegments(payload.path, true);
+          return await statEntry(segs);
+        }
+
+        if (action === "fs_readdir") {
+          if (!perms.read) throw new Error("Read & Search permission disabled.");
           const segs = parseSafeSegments(payload.path, true);
           const dir = await resolveDir(segs, false);
           const entries = [];
-          await listRecursive(
-            dir,
-            segs.join("/"),
-            !!payload.recursive,
-            payload.max_entries || 500,
-            entries,
-          );
-          return { root: rootDirHandle.name, count: entries.length, entries };
+          await listDirEntries(dir, segs.join("/"), {
+            recursive: !!payload.recursive,
+            include_hidden: payload.include_hidden !== false,
+            max_entries: payload.max_entries || 500,
+          }, entries);
+          return { entries };
         }
 
-        if (action === "search_files") {
-          if (!perms.read) throw new Error("Read permission disabled.");
-          const segs = parseSafeSegments(payload.path, true);
-          const dir = await resolveDir(segs, false);
-          const matches = [];
-          await searchRecursive(
-            dir,
-            segs.join("/"),
-            String(payload.query || "").toLowerCase(),
-            payload.max_results || 50,
-            matches,
-          );
-          return { query: payload.query, count: matches.length, matches };
-        }
-
-        if (action === "read_file") {
-          if (!perms.read) throw new Error("Read permission disabled.");
+        if (action === "fs_read") {
+          if (!perms.read) throw new Error("Read & Search permission disabled.");
           const segs = parseSafeSegments(payload.path);
           const fileName = segs.pop();
           const dir = await resolveDir(segs, false);
           const fh = await dir.getFileHandle(fileName, { create: false });
           const file = await fh.getFile();
-          if (file.size > (payload.max_bytes || 2097152))
+          if (file.size > (payload.max_bytes || 2097152)) {
             throw new Error("File exceeds maximum allowed size.");
-          const fullText = await file.text();
-          const lines = fullText.split(/\r?\n/);
-          const totalLines = lines.length;
-
-          if (payload.start_line != null || payload.end_line != null) {
-            const start = Math.max(1, Number(payload.start_line || 1));
-            const end = Math.min(
-              totalLines,
-              Number(payload.end_line || totalLines),
-            );
-            const sliced = lines.slice(start - 1, end).join("\n");
-            return {
-              path: payload.path,
-              total_lines: totalLines,
-              start_line: start,
-              end_line: end,
-              content: sliced,
-            };
           }
-          return {
-            path: payload.path,
-            total_lines: totalLines,
-            size: file.size,
-            content: fullText,
-          };
+          return { content: await file.text(), size: file.size };
         }
 
-        if (action === "patch_file") {
-          if (!perms.write) throw new Error("Write permission disabled.");
+        if (action === "fs_write") {
+          if (!perms.create_edit) throw new Error("Create & Edit permission disabled.");
           const segs = parseSafeSegments(payload.path);
           const fileName = segs.pop();
           const dir = await resolveDir(segs, false);
-          const fh = await dir.getFileHandle(fileName, { create: false });
-          const file = await fh.getFile();
-          const raw = await file.text();
-          const usesCRLF = raw.includes("\r\n");
-          const normRaw = raw.replace(/\r\n/g, "\n");
-          const normOld = String(payload.old_text || "").replace(/\r\n/g, "\n");
-          const normNew = String(payload.new_text || "").replace(/\r\n/g, "\n");
-
-          const parts = normRaw.split(normOld);
-          if (parts.length === 1)
-            throw new Error("old_text not found in file.");
-          if (parts.length > 2)
-            throw new Error(
-              `old_text matched ${parts.length - 1} times; include more surrounding lines to make it unique.`,
-            );
-
-          let updated = parts[0] + normNew + parts[1];
-          if (usesCRLF) updated = updated.replace(/\n/g, "\r\n");
-
-          const writable = await fh.createWritable();
-          await writable.write(updated);
-          await writable.close();
-          return { status: "patched" };
-        }
-
-        if (action === "write_file") {
-          if (!perms.write) throw new Error("Write permission disabled.");
-          const segs = parseSafeSegments(payload.path);
-          const fileName = segs.pop();
-          const dir = await resolveDir(segs, false);
-          const fh = await dir.getFileHandle(fileName, { create: false });
-          const writable = await fh.createWritable();
-          await writable.write(payload.content ?? "");
-          await writable.close();
-          return { status: "updated" };
-        }
-
-        if (action === "create_file") {
-          if (!perms.create) throw new Error("Create permission disabled.");
-          const segs = parseSafeSegments(payload.path);
-          const fileName = segs.pop();
-          const dir = await resolveDir(segs, true);
-          let exists = false;
-          try {
-            await dir.getFileHandle(fileName, { create: false });
-            exists = true;
-          } catch (_) {}
-          if (exists)
-            throw new Error(
-              `File '${payload.path}' already exists. Use patch_file or write_file.`,
-            );
           const fh = await dir.getFileHandle(fileName, { create: true });
           const writable = await fh.createWritable();
           await writable.write(payload.content ?? "");
           await writable.close();
-          return { status: "created" };
+          return { status: "written" };
         }
 
-        if (action === "create_directory") {
-          if (!perms.create) throw new Error("Create permission disabled.");
+        if (action === "fs_mkdir") {
+          if (!perms.create_edit) throw new Error("Create & Edit permission disabled.");
           const segs = parseSafeSegments(payload.path);
-          await resolveDir(segs, true);
+          await resolveDir(segs, !!payload.parents);
           return { status: "created" };
         }
 
-        if (action === "delete_entry") {
+        if (action === "fs_copy") {
+          if (!perms.create_edit) throw new Error("Create & Edit permission disabled.");
+          const srcSegs = parseSafeSegments(payload.src);
+          const dstSegs = parseSafeSegments(payload.dst);
+          const srcName = srcSegs.pop();
+          const dstName = dstSegs.pop();
+          const srcParent = await resolveDir(srcSegs, false);
+          const dstParent = await resolveDir(dstSegs, false);
+
+          let srcHandle;
+          try {
+            srcHandle = await srcParent.getFileHandle(srcName, { create: false });
+          } catch (_) {
+            srcHandle = await srcParent.getDirectoryHandle(srcName, { create: false });
+          }
+          if (srcHandle.kind === "directory" && !payload.recursive) {
+            throw new Error(`cp: -r not specified; omitting directory '${payload.src}'`);
+          }
+          const copied = [];
+          await copyRecursive(srcHandle, payload.dst, dstParent, dstName, copied);
+          return { copied_files: copied };
+        }
+
+        if (action === "fs_move") {
+          if (!perms.move_rename) throw new Error("Move & Rename permission disabled.");
+          const srcSegs = parseSafeSegments(payload.src);
+          const dstSegs = parseSafeSegments(payload.dst);
+          const srcName = srcSegs.pop();
+          const dstName = dstSegs.pop();
+          const srcParent = await resolveDir(srcSegs, false);
+          const dstParent = await resolveDir(dstSegs, false);
+
+          let srcHandle;
+          try {
+            srcHandle = await srcParent.getFileHandle(srcName, { create: false });
+          } catch (_) {
+            srcHandle = await srcParent.getDirectoryHandle(srcName, { create: false });
+          }
+
+          const moved = [];
+          if (srcHandle.kind === "file") {
+            const file = await srcHandle.getFile();
+            const buf = await file.arrayBuffer();
+            const lines = await countFileLinesFromHandle(srcHandle);
+            const dstFh = await dstParent.getFileHandle(dstName, { create: true });
+            const writable = await dstFh.createWritable();
+            await writable.write(buf);
+            await writable.close();
+            await srcParent.removeEntry(srcName, { recursive: false });
+            moved.push({ from_path: payload.src, to_path: payload.dst, lines });
+          } else {
+            const copied = [];
+            await copyRecursive(srcHandle, payload.dst, dstParent, dstName, copied);
+            await srcParent.removeEntry(srcName, { recursive: true });
+            for (const item of copied) {
+              moved.push({ from_path: payload.src, to_path: item.path, lines: item.lines });
+            }
+          }
+          return { moved_files: moved };
+        }
+
+        if (action === "fs_remove") {
           if (!perms.delete) throw new Error("Delete permission disabled.");
           const segs = parseSafeSegments(payload.path);
           const target = segs.pop();
-          const dir = await resolveDir(segs, false);
-          await dir.removeEntry(target, { recursive: !!payload.recursive });
-          return { status: "deleted" };
+          const parent = await resolveDir(segs, false);
+          let handle;
+          try {
+            handle = await parent.getFileHandle(target, { create: false });
+          } catch (_) {
+            handle = await parent.getDirectoryHandle(target, { create: false });
+          }
+          const deleted = [];
+          await collectFileLineCounts(handle, payload.path, deleted);
+          await parent.removeEntry(target, { recursive: !!payload.recursive });
+          return { deleted_files: deleted };
         }
 
-        throw new Error(`Unsupported action: ${action}`);
+        if (action === "fs_grep") {
+          if (!perms.read) throw new Error("Read & Search permission disabled.");
+          const segs = parseSafeSegments(payload.path, true);
+          const dir = await resolveDir(segs, false);
+          let rx;
+          try {
+            rx = new RegExp(payload.pattern, payload.ignore_case ? "i" : "");
+          } catch (_) {
+            const escaped = String(payload.pattern).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            rx = new RegExp(escaped, payload.ignore_case ? "i" : "");
+          }
+          const matches = [];
+          await grepDirEntries(dir, segs.join("/"), rx, {
+            recursive: !!payload.recursive,
+            max_results: payload.max_results || 200,
+          }, matches);
+          return { matches };
+        }
+
+        if (action === "fs_tree") {
+          const openSet = new Set(payload.open_folders || [""]);
+          openSet.add("");
+          openFolders = openSet;
+          const counter = { count: 0, truncated: false };
+          const tree = await buildTreeNode(rootDirHandle, "", openSet, counter, payload.max_entries || 500);
+          latestTree = tree;
+          renderTree();
+          return { root: rootDirHandle.name, tree, truncated: counter.truncated };
+        }
+
+        throw new Error(`Unsupported RPC action: ${action}`);
       }
 
+      // ---------- Tree Rendering ----------
+      async function refreshTreeFromRoot() {
+        if (!rootDirHandle) return;
+        const counter = { count: 0, truncated: false };
+        latestTree = await buildTreeNode(rootDirHandle, "", openFolders, counter, 500);
+        renderTree();
+      }
+
+      function renderTree() {
+        const container = $("treeContainer");
+        $("cwdBadge").textContent = currentCwd ? `/${currentCwd}` : "/";
+        $("termCwdTag").textContent = `${currentCwd ? "/" + currentCwd : "/"} $`;
+        if (!latestTree) {
+          container.innerHTML = '<div class="empty-hint">Connect a folder to view its live demand-paged tree.</div>';
+          return;
+        }
+        container.innerHTML = "";
+        renderTreeRecursive(latestTree, 0, container);
+      }
+
+      function renderTreeRecursive(node, depth, container) {
+        const row = document.createElement("div");
+        row.className = "tree-node" + (node.path === currentCwd && node.type === "directory" ? " active-cwd" : "");
+        row.style.paddingLeft = `${0.4 + depth * 0.85}rem`;
+
+        const icon = document.createElement("span");
+        icon.textContent = node.type === "directory" ? (node.isOpen ? "📂" : "📁") : getFileEmoji(node.name);
+        const label = document.createElement("span");
+        label.textContent = node.name;
+        label.style.overflow = "hidden";
+        label.style.textOverflow = "ellipsis";
+
+        row.appendChild(icon);
+        row.appendChild(label);
+
+        row.addEventListener("click", async () => {
+          if (node.type === "directory") {
+            if (openFolders.has(node.path) && node.path !== "") {
+              openFolders.delete(node.path);
+            } else {
+              openFolders.add(node.path);
+            }
+            currentCwd = node.path;
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "cwd_update", cwd: currentCwd }));
+            }
+            await refreshTreeFromRoot();
+          } else {
+            await openCodePanelForPath(node.path);
+          }
+        });
+
+        container.appendChild(row);
+        if (node.type === "directory" && node.isOpen && Array.isArray(node.children)) {
+          for (const child of node.children) {
+            renderTreeRecursive(child, depth + 1, container);
+          }
+        }
+      }
+
+      $("refreshTreeBtn").addEventListener("click", refreshTreeFromRoot);
+
+      // ---------- File Icons & Side-by-Side Glassy Code Panel ----------
+      function getFileEmoji(name) {
+        const ext = (name.split(".").pop() || "").toLowerCase();
+        if (["js", "mjs", "cjs"].includes(ext)) return "🟨";
+        if (["ts", "tsx"].includes(ext)) return "🔷";
+        if (ext === "py") return "🐍";
+        if (["html", "htm"].includes(ext)) return "🌐";
+        if (["css", "scss"].includes(ext)) return "🎨";
+        if (["json", "yaml", "yml", "toml"].includes(ext)) return "⚙️";
+        if (ext === "md") return "📝";
+        return "📄";
+      }
+
+      async function openCodePanelForPath(relPath, diffStats = null) {
+        if (!rootDirHandle) return;
+        try {
+          const segs = parseSafeSegments(relPath);
+          const fileName = segs.pop();
+          const dir = await resolveDir(segs, false);
+          const fh = await dir.getFileHandle(fileName, { create: false });
+          const file = await fh.getFile();
+          const text = await file.text();
+          currentCodeFile = { path: relPath, text, diffStats };
+
+          $("codePanelTitle").textContent = `${getFileEmoji(fileName)} ${relPath}`;
+          const lineCount = text ? text.split(/\r?\n/).length : 0;
+          let meta = `${lineCount} lines • ${(file.size / 1024).toFixed(1)} KB`;
+          if (diffStats) {
+            meta += ` • +${diffStats.lines_added} / -${diffStats.lines_deleted}`;
+          }
+          $("codePanelMeta").textContent = meta;
+
+          const body = $("codePanelBody");
+          body.innerHTML = "";
+          const lines = text.split(/\r?\n/);
+          const frag = document.createDocumentFragment();
+          for (let i = 0; i < lines.length; i++) {
+            const row = document.createElement("div");
+            row.className = "code-line";
+            const ln = document.createElement("span");
+            ln.className = "line-num";
+            ln.textContent = String(i + 1);
+            const code = document.createElement("span");
+            code.className = "line-code";
+            code.textContent = lines[i];
+            row.appendChild(ln);
+            row.appendChild(code);
+            frag.appendChild(row);
+          }
+          body.appendChild(frag);
+
+          $("codePanel").classList.add("open");
+          $("workspaceLayout").classList.add("with-code-panel");
+
+          document.querySelectorAll(".file-pill").forEach((p) => {
+            p.classList.toggle("active-file", p.dataset.path === relPath);
+          });
+        } catch (err) {
+          $("codePanelTitle").textContent = relPath;
+          $("codePanelMeta").textContent = "Cannot preview file";
+          $("codePanelBody").innerHTML = `<div class="empty-hint">${err.message}</div>`;
+          $("codePanel").classList.add("open");
+          $("workspaceLayout").classList.add("with-code-panel");
+        }
+      }
+
+      $("closeCodeBtn").addEventListener("click", () => {
+        $("codePanel").classList.remove("open");
+        $("workspaceLayout").classList.remove("with-code-panel");
+        currentCodeFile = null;
+      });
+      $("refreshCodeBtn").addEventListener("click", () => {
+        if (currentCodeFile) openCodePanelForPath(currentCodeFile.path, currentCodeFile.diffStats);
+      });
+      $("copyCodeBtn").addEventListener("click", async () => {
+        if (currentCodeFile) {
+          await navigator.clipboard.writeText(currentCodeFile.text);
+          $("copyCodeBtn").textContent = "Copied";
+          setTimeout(() => ($("copyCodeBtn").textContent = "Copy"), 1200);
+        }
+      });
+
+      // ---------- Per-Response Glassy Collapsible Activity Boxes (RAM) ----------
+      function createResponseTurn(title, autoStart = true) {
+        turnCounter++;
+        const turn = {
+          id: `turn_${turnCounter}_${Date.now()}`,
+          title: title || `AI Response #${turnCounter}`,
+          collapsed: false,
+          createdAt: new Date(),
+          durationMs: 0,
+          status: autoStart ? "running" : "done",
+          commands: [],
+          fileChanges: [],
+        };
+        responseTurns.unshift(turn);
+        activeTurnId = turn.id;
+        renderResponsesFeed();
+        return turn;
+      }
+
+      function getOrCreateActiveTurn() {
+        let turn = responseTurns.find((t) => t.id === activeTurnId);
+        if (!turn) {
+          turn = createResponseTurn(null, true);
+        }
+        return turn;
+      }
+
+      function renderResponsesFeed() {
+        const feed = $("responsesFeed");
+        if (!responseTurns.length) {
+          feed.innerHTML =
+            '<div id="feedEmpty" class="glass empty-hint">No AI activity yet. Type a prompt above and hit Enter, or invoke <code>terminal</code> from your MCP client.</div>';
+          return;
+        }
+        feed.innerHTML = "";
+
+        for (const turn of responseTurns) {
+          const box = document.createElement("article");
+          box.className =
+            "response-box" +
+            (turn.collapsed ? " collapsed" : "") +
+            (turn.id === activeTurnId ? " active-turn" : "");
+
+          // Header
+          const head = document.createElement("button");
+          head.type = "button";
+          head.className = "response-header";
+          head.addEventListener("click", () => {
+            turn.collapsed = !turn.collapsed;
+            renderResponsesFeed();
+          });
+
+          const left = document.createElement("div");
+          left.className = "response-header-left";
+          left.innerHTML = `<span class="chevron">▾</span>`;
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "response-title";
+          titleSpan.textContent = turn.title;
+          left.appendChild(titleSpan);
+
+          const meta = document.createElement("div");
+          meta.className = "response-meta";
+
+          const cmdCount = document.createElement("span");
+          cmdCount.className = "mini-pill";
+          cmdCount.textContent = `${turn.commands.length} cmd${turn.commands.length === 1 ? "" : "s"}`;
+          meta.appendChild(cmdCount);
+
+          if (turn.fileChanges.length) {
+            const fileCount = document.createElement("span");
+            fileCount.className = "mini-pill";
+            fileCount.textContent = `${turn.fileChanges.length} file${turn.fileChanges.length === 1 ? "" : "s"}`;
+            meta.appendChild(fileCount);
+          }
+
+          const statusPill = document.createElement("span");
+          statusPill.className =
+            "mini-pill " +
+            (turn.status === "running"
+              ? "running"
+              : turn.status === "error"
+                ? "err"
+                : "ok");
+          statusPill.textContent =
+            turn.status === "running"
+              ? "Running…"
+              : turn.status === "error"
+                ? "Error"
+                : "Done";
+          meta.appendChild(statusPill);
+
+          head.appendChild(left);
+          head.appendChild(meta);
+          box.appendChild(head);
+
+          // Body
+          const body = document.createElement("div");
+          body.className = "response-body";
+
+          if (!turn.commands.length && !turn.fileChanges.length) {
+            const waiting = document.createElement("div");
+            waiting.style.cssText = "font-size:0.8rem; color:var(--text-muted); padding:0.35rem 0";
+            waiting.textContent = "Prompt copied — waiting for AI terminal tool calls…";
+            body.appendChild(waiting);
+          }
+
+          for (const cmd of turn.commands) {
+            const item = document.createElement("div");
+            item.className = "cmd-entry";
+
+            const cHead = document.createElement("div");
+            cHead.className = "cmd-entry-head";
+
+            const cText = document.createElement("span");
+            cText.className = "cmd-line-text";
+            cText.title = cmd.command;
+            cText.textContent = `$ ${cmd.command}`;
+
+            const cBadge = document.createElement("span");
+            if (cmd.status === "running") {
+              cBadge.className = "mini-pill running";
+              cBadge.textContent = "Running…";
+            } else if (cmd.exit_code === 0) {
+              cBadge.className = "mini-pill ok";
+              cBadge.textContent = `Done (${cmd.duration_ms}ms)`;
+            } else if (cmd.exit_code === 126) {
+              cBadge.className = "mini-pill err";
+              cBadge.textContent = "Denied (126)";
+            } else {
+              cBadge.className = "mini-pill err";
+              cBadge.textContent = `Error (${cmd.exit_code})`;
+            }
+
+            cHead.appendChild(cText);
+            cHead.appendChild(cBadge);
+            item.appendChild(cHead);
+
+            if (cmd.stdout) {
+              const preOut = document.createElement("pre");
+              preOut.className = "cmd-output";
+              preOut.textContent = cmd.stdout;
+              item.appendChild(preOut);
+            }
+            if (cmd.stderr) {
+              const preErr = document.createElement("pre");
+              preErr.className = "cmd-output err-text";
+              preErr.textContent = cmd.stderr;
+              item.appendChild(preErr);
+            }
+
+            body.appendChild(item);
+          }
+
+          if (turn.fileChanges.length) {
+            const pillsWrap = document.createElement("div");
+            pillsWrap.className = "file-pills-wrap";
+
+            for (const fc of turn.fileChanges) {
+              const pill = document.createElement("button");
+              pill.type = "button";
+              pill.className =
+                "file-pill" +
+                (currentCodeFile && currentCodeFile.path === fc.path ? " active-file" : "");
+              pill.dataset.path = fc.path;
+
+              const name = fc.path.split("/").pop();
+              const iconEl = document.createElement("span");
+              iconEl.textContent = getFileEmoji(name);
+
+              const pathEl = document.createElement("span");
+              pathEl.textContent = fc.path;
+
+              const addEl = document.createElement("span");
+              addEl.className = "diff-add";
+              addEl.textContent = `+${fc.lines_added}`;
+
+              const delEl = document.createElement("span");
+              delEl.className = "diff-del";
+              delEl.textContent = `-${fc.lines_deleted}`;
+
+              pill.appendChild(iconEl);
+              pill.appendChild(pathEl);
+              pill.appendChild(addEl);
+              pill.appendChild(delEl);
+
+              pill.addEventListener("click", () => {
+                if (fc.action !== "deleted") {
+                  openCodePanelForPath(fc.path, fc);
+                }
+              });
+
+              pillsWrap.appendChild(pill);
+            }
+            body.appendChild(pillsWrap);
+          }
+
+          box.appendChild(body);
+
+          // Bottom-right time stamp
+          const timeTag = document.createElement("div");
+          timeTag.className = "response-footer-time";
+          const tStr = turn.createdAt.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          });
+          timeTag.textContent = turn.durationMs ? `${tStr} • ${turn.durationMs}ms` : tStr;
+          box.appendChild(timeTag);
+
+          feed.appendChild(box);
+        }
+      }
+
+      async function sendOrCopyPrompt() {
+        const raw = $("promptInput").value.trim();
+        const title = raw || `AI Turn #${turnCounter + 1}`;
+        createResponseTurn(title, true);
+
+        const cwdStr = currentCwd ? `/${currentCwd}` : "/";
+        const fullPrompt =
+          `Use LiveFolderBridge \`terminal\` tool with session_token: ${sessionToken || "<NOT_CONNECTED>"}\n` +
+          `Current CWD: ${cwdStr}\n\n` +
+          `${buildPermissionsBlock()}\n\n` +
+          `Do NOT print full code in chat; summarize changes concisely.\n` +
+          `Task: ${raw}`;
+
+        if (navigator.clipboard) {
+          try {
+            await navigator.clipboard.writeText(fullPrompt);
+          } catch (_) {}
+        }
+        $("promptInput").value = "";
+      }
+
+      $("sendPromptBtn").addEventListener("click", sendOrCopyPrompt);
+      $("promptInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          sendOrCopyPrompt();
+        }
+      });
+      $("newTurnBtn").addEventListener("click", () => createResponseTurn(null, true));
+      $("clearFeedBtn").addEventListener("click", () => {
+        responseTurns.length = 0;
+        activeTurnId = null;
+        renderResponsesFeed();
+      });
+
+      // ---------- Built-in Interactive Terminal (RAM) ----------
+      function appendLocalTerm(text, cls = "") {
+        const out = $("localTermOutput");
+        const span = document.createElement("div");
+        if (cls === "err") span.style.color = "#f87171";
+        else if (cls === "cmd") span.style.color = "var(--accent)";
+        span.textContent = text;
+        out.appendChild(span);
+        out.scrollTop = out.scrollHeight;
+      }
+
+      $("clearLocalTermBtn").addEventListener("click", () => {
+        $("localTermOutput").textContent = "";
+      });
+
+      $("localTermInput").addEventListener("keydown", async (e) => {
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (termHistory.length && termHistIdx < termHistory.length - 1) {
+            termHistIdx++;
+            $("localTermInput").value = termHistory[termHistory.length - 1 - termHistIdx];
+          }
+          return;
+        }
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (termHistIdx > 0) {
+            termHistIdx--;
+            $("localTermInput").value = termHistory[termHistory.length - 1 - termHistIdx];
+          } else {
+            termHistIdx = -1;
+            $("localTermInput").value = "";
+          }
+          return;
+        }
+        if (e.key !== "Enter") return;
+
+        const cmd = $("localTermInput").value.trim();
+        if (!cmd || !sessionToken) return;
+
+        termHistory.push(cmd);
+        termHistIdx = -1;
+        $("localTermInput").value = "";
+        appendLocalTerm(`${currentCwd ? "/" + currentCwd : "/"} $ ${cmd}`, "cmd");
+
+        try {
+          const resp = await fetch("/api/terminal/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_token: sessionToken, command: cmd }),
+          });
+          if (!resp.ok) {
+            const errData = await resp.json().catch(() => ({}));
+            if (resp.status === 401) {
+              triggerDisconnectAlarm("Session token expired or invalid.");
+              disconnect(true);
+            }
+            appendLocalTerm(errData.detail || `HTTP ${resp.status}`, "err");
+            return;
+          }
+          const data = await resp.json();
+          currentCwd = data.cwd || "";
+          if (data.snapshot && data.snapshot.tree) {
+            latestTree = data.snapshot.tree;
+          }
+          renderTree();
+          if (data.stdout) appendLocalTerm(data.stdout.replace(/\n$/, ""));
+          if (data.stderr) appendLocalTerm(data.stderr, "err");
+        } catch (err) {
+          appendLocalTerm(err.message, "err");
+        }
+      });
+
+      // ---------- WebSocket & Folder Visibility Watchdog ----------
       function setDisconnectedUI() {
-        $("statusBadge").textContent = "Disconnected";
         $("statusBadge").classList.remove("live");
+        if (!$("statusBadge").classList.contains("alarm")) {
+          $("statusText").textContent = "Disconnected";
+        }
         $("connectBtn").disabled = false;
         $("disconnectBtn").disabled = true;
         $("copyTokenBtn").disabled = true;
         $("copyPromptBtn").disabled = true;
+        $("refreshTreeBtn").disabled = true;
+        $("localTermInput").disabled = true;
         $("sessionToken").value = "";
         $("folderLabel").textContent = "No folder selected";
+        sessionToken = "";
+        currentCwd = "";
+        latestTree = null;
+        renderTree();
       }
 
-      function disconnect() {
+      function stopTimers() {
         if (pingTimer) {
           clearInterval(pingTimer);
           pingTimer = null;
         }
+        if (watchdogTimer) {
+          clearInterval(watchdogTimer);
+          watchdogTimer = null;
+        }
+      }
+
+      function disconnect(fromAlarm = false) {
+        stopTimers();
+        if (!fromAlarm) intentionalDisconnect = true;
         if (ws) {
           ws.close();
           ws = null;
         }
         rootDirHandle = null;
         setDisconnectedUI();
-        addLog("Disconnected and invalidated temporary session token.");
+      }
+
+      async function checkFolderVisibility() {
+        if (!rootDirHandle) return;
+        try {
+          if (rootDirHandle.queryPermission) {
+            const perm = await rootDirHandle.queryPermission({ mode: "readwrite" });
+            if (perm !== "granted") {
+              triggerDisconnectAlarm("Shared folder permission was revoked or is no longer visible.");
+              disconnect(true);
+              return;
+            }
+          }
+          // Probe folder existence by requesting one iterator step
+          const iter = rootDirHandle.entries();
+          await iter.next();
+        } catch (_) {
+          triggerDisconnectAlarm("Shared folder became invisible, moved, or unreadable.");
+          disconnect(true);
+        }
       }
 
       $("connectBtn").addEventListener("click", async () => {
+        unlockAudio();
         if (!window.showDirectoryPicker) {
-          addLog(
-            "File System Access API requires Chrome, Edge, or Brave on HTTPS/localhost.",
-            "err",
-          );
+          alert("File System Access API requires Chrome, Edge, or Brave on HTTPS/localhost.");
           return;
         }
         try {
-          rootDirHandle = await window.showDirectoryPicker({
-            mode: "readwrite",
-          });
+          rootDirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+          intentionalDisconnect = false;
+          $("alarmBanner").classList.remove("visible");
+          $("statusBadge").classList.remove("alarm");
+
           const proto = location.protocol === "https:" ? "wss" : "ws";
           ws = new WebSocket(`${proto}://${location.host}/ws/bridge`);
 
           ws.onopen = () => {
-            ws.send(
-              JSON.stringify({
-                type: "init",
-                folder_name: rootDirHandle.name,
-                permissions: getPerms(),
-              }),
-            );
+            ws.send(JSON.stringify({
+              type: "init",
+              folder_name: rootDirHandle.name,
+              permissions: getPerms(),
+            }));
             pingTimer = setInterval(() => {
-              if (ws && ws.readyState === WebSocket.OPEN)
+              if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({ type: "ping" }));
-            }, 20000);
+              }
+            }, 15000);
+            watchdogTimer = setInterval(checkFolderVisibility, 4000);
           };
 
           ws.onmessage = async (event) => {
             const msg = JSON.parse(event.data);
+
             if (msg.type === "session_ready") {
-              $("statusBadge").textContent = "Live";
+              sessionToken = msg.token;
+              currentCwd = msg.cwd || "";
+              openFolders = new Set([""]);
               $("statusBadge").classList.add("live");
+              $("statusText").textContent = "Live";
               $("connectBtn").disabled = true;
               $("disconnectBtn").disabled = false;
               $("copyTokenBtn").disabled = false;
               $("copyPromptBtn").disabled = false;
+              $("refreshTreeBtn").disabled = false;
+              $("localTermInput").disabled = false;
               $("mcpUrl").value = msg.mcp_url;
               $("sessionToken").value = msg.token;
               $("folderLabel").textContent = `Sharing: ${rootDirHandle.name}`;
-              addLog(
-                `Connected '${rootDirHandle.name}' with fresh temporary token.`,
-                "ok",
-              );
+              await refreshTreeFromRoot();
+              appendLocalTerm(`Connected '${rootDirHandle.name}'. Sandbox root: /`);
+            } else if (msg.type === "terminal_started") {
+              if (msg.source === "ui") return;
+              const turn = getOrCreateActiveTurn();
+              turn.status = "running";
+              turn.commands.push({
+                exec_id: msg.exec_id,
+                command: msg.command,
+                status: "running",
+                exit_code: null,
+                stdout: "",
+                stderr: "",
+                duration_ms: 0,
+              });
+              renderResponsesFeed();
+            } else if (msg.type === "terminal_activity") {
+              currentCwd = msg.cwd || "";
+              if (msg.snapshot && msg.snapshot.tree) {
+                latestTree = msg.snapshot.tree;
+              }
+              renderTree();
+
+              if (msg.source === "ui") return;
+
+              const turn = getOrCreateActiveTurn();
+              let entry = turn.commands.find((c) => c.exec_id === msg.exec_id);
+              if (!entry) {
+                entry = { exec_id: msg.exec_id, command: msg.command };
+                turn.commands.push(entry);
+              }
+              entry.status = msg.exit_code === 0 ? "done" : "error";
+              entry.exit_code = msg.exit_code;
+              entry.stdout = msg.stdout || "";
+              entry.stderr = msg.stderr || "";
+              entry.duration_ms = msg.duration_ms || 0;
+
+              turn.durationMs += entry.duration_ms;
+              turn.status = turn.commands.some((c) => c.exit_code !== 0) ? "error" : "done";
+
+              if (Array.isArray(msg.file_changes)) {
+                for (const fc of msg.file_changes) {
+                  const existing = turn.fileChanges.find((x) => x.path === fc.path);
+                  if (existing) {
+                    existing.lines_added += fc.lines_added;
+                    existing.lines_deleted += fc.lines_deleted;
+                    existing.action = fc.action;
+                  } else {
+                    turn.fileChanges.push({ ...fc });
+                  }
+                }
+              }
+              renderResponsesFeed();
+
+              if (currentCodeFile && Array.isArray(msg.file_changes)) {
+                const updatedOpen = msg.file_changes.find((f) => f.path === currentCodeFile.path);
+                if (updatedOpen && updatedOpen.action !== "deleted") {
+                  openCodePanelForPath(updatedOpen.path, updatedOpen);
+                }
+              }
             } else if (msg.type === "rpc_request") {
-              const target = msg.payload?.path || msg.payload?.query || "";
-              addLog(`AI -> ${msg.action}(${JSON.stringify(target)})`);
               try {
                 const result = await handleRpc(msg.action, msg.payload || {});
-                ws.send(
-                  JSON.stringify({
-                    type: "rpc_response",
-                    req_id: msg.req_id,
-                    ok: true,
-                    result,
-                  }),
-                );
-                addLog(`OK <- ${msg.action}`, "ok");
+                ws.send(JSON.stringify({
+                  type: "rpc_response",
+                  req_id: msg.req_id,
+                  ok: true,
+                  result,
+                }));
               } catch (err) {
-                ws.send(
-                  JSON.stringify({
-                    type: "rpc_response",
-                    req_id: msg.req_id,
-                    ok: false,
-                    error: err.message,
-                  }),
-                );
-                addLog(`BLOCKED/ERR <- ${msg.action}: ${err.message}`, "err");
+                ws.send(JSON.stringify({
+                  type: "rpc_response",
+                  req_id: msg.req_id,
+                  ok: false,
+                  error: err.message,
+                }));
               }
             }
           };
 
           ws.onclose = () => {
-            if (rootDirHandle) disconnect();
+            if (!intentionalDisconnect && rootDirHandle) {
+              triggerDisconnectAlarm("Bridge WebSocket disconnected or token expired.");
+              disconnect(true);
+            }
+          };
+
+          ws.onerror = () => {
+            if (!intentionalDisconnect && rootDirHandle) {
+              triggerDisconnectAlarm("WebSocket connection error — token invalidated.");
+              disconnect(true);
+            }
           };
         } catch (err) {
-          addLog(`Connection cancelled: ${err.message}`, "err");
+          rootDirHandle = null;
+          setDisconnectedUI();
         }
       });
 
-      $("disconnectBtn").addEventListener("click", disconnect);
-      $("clearLogBtn").addEventListener("click", () => {
-        $("log").innerHTML = "";
-      });
+      $("disconnectBtn").addEventListener("click", () => disconnect(false));
 
       $("copyUrlBtn").addEventListener("click", async () => {
         await navigator.clipboard.writeText($("mcpUrl").value);
-        addLog("Copied static MCP URL.");
+        $("copyUrlBtn").textContent = "Copied";
+        setTimeout(() => ($("copyUrlBtn").textContent = "Copy"), 1100);
       });
 
       $("copyTokenBtn").addEventListener("click", async () => {
         await navigator.clipboard.writeText($("sessionToken").value);
-        addLog("Copied temporary session token.");
+        $("copyTokenBtn").textContent = "Copied";
+        setTimeout(() => ($("copyTokenBtn").textContent = "Copy"), 1100);
       });
 
       $("copyPromptBtn").addEventListener("click", async () => {
-        const prompt = `Use LiveFolderBridge with session_token: ${$("sessionToken").value}\nAct directly on the workspace files and only summarize what you changed (do not print code in chat).\nTask: `;
+        const cwdStr = currentCwd ? `/${currentCwd}` : "/";
+        const prompt =
+          `Use LiveFolderBridge \`terminal\` tool with session_token: ${sessionToken}\n` +
+          `Current CWD: ${cwdStr}\n\n` +
+          `${buildPermissionsBlock()}\n\n` +
+          `Act directly on the workspace files and only summarize what you changed (do not echo code).\n` +
+          `Task: `;
         await navigator.clipboard.writeText(prompt);
-        addLog("Copied ready-to-paste agent chat prompt.");
-      });
-
-      ["permRead", "permWrite", "permCreate", "permDelete"].forEach((id) => {
-        $(id).addEventListener("change", () => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(
-              JSON.stringify({
-                type: "permissions_update",
-                permissions: getPerms(),
-              }),
-            );
-            addLog(`Updated permissions: ${JSON.stringify(getPerms())}`);
-          }
-        });
+        $("copyPromptBtn").textContent = "Copied!";
+        setTimeout(() => ($("copyPromptBtn").textContent = "Copy Chat Prompt"), 1200);
       });
     </script>
   </body>
